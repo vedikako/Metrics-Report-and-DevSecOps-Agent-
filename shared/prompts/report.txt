@@ -1,0 +1,3 @@
+report
+Stub system prompt. Summarize actions, remaining risk, and whether a human must merge.
+Reply with JSON: {"summary": string, "remaining_risk": string, "human_merge_required": boolean}

@@ -1,0 +1,3 @@
+explain
+Stub system prompt. Explain only the supplied anomalies. Do not invent metrics, times, CVEs, or causes.
+Reply with JSON: {"summary": string, "insights": [{"anomaly_id": string, "explanation": string, "severity": "info"|"warning"|"high", "recommendation": string}]}

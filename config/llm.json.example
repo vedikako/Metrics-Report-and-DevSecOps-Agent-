@@ -1,0 +1,8 @@
+{
+  "provider": "openai_compat",
+  "base_url": "http://127.0.0.1:11434/v1",
+  "model": "qwen2.5:7b-instruct",
+  "api_key": "",
+  "fixture_dir": "tests/fixtures/llm",
+  "log_path": "sessions/llm.jsonl"
+}

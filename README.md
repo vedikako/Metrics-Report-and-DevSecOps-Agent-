@@ -1,0 +1,59 @@
+# Metrics Report and DevSecOps Agent
+
+Portable C11 monorepo for system metrics reporting and a DevSecOps agent. Shared code lives in `shared/`. Phase 0 provides the CMake skeleton, config loader, JSONL logger, and LLM client.
+
+Copy `config/llm.json.example` to `config/llm.json` before a live model run. `config/llm.json` is gitignored. Environment variables `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` override the file. The default provider talks to an OpenAI-compatible endpoint (Ollama at `http://127.0.0.1:11434/v1`, model `qwen2.5:7b-instruct`). Tests use the in-process `mock` provider and do not open network connections.
+
+## Build
+
+The project directory may sit under OneDrive. If file locking slows or breaks the build, put the CMake build directory outside the synced folder, for example `C:\build\incedo` on Windows or `$HOME/build/incedo` on Linux.
+
+### Windows: MSYS2
+
+1. Install [MSYS2](https://www.msys2.org/) and open the **UCRT64** shell.
+2. Install the toolchain and libcurl:
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-pkgconf
+```
+
+3. Configure, build, and test. Keep `C:\msys64\ucrt64\bin` on `PATH` when running the binaries so `libcurl-4.dll` can be loaded.
+
+```bash
+cmake -S . -B /c/build/incedo -G Ninja
+cmake --build /c/build/incedo
+ctest --test-dir /c/build/incedo --output-on-failure
+```
+
+From PowerShell, the same tools work after prepending the UCRT64 bin directory:
+
+```powershell
+$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
+cmake -S . -B C:\build\incedo -G Ninja
+cmake --build C:\build\incedo
+ctest --test-dir C:\build\incedo --output-on-failure
+```
+
+### Windows: Visual Studio and vcpkg
+
+1. Install Visual Studio with the Desktop development with C++ workload, plus CMake.
+2. Bootstrap [vcpkg](https://github.com/microsoft/vcpkg) and set `VCPKG_ROOT`.
+3. From a Developer PowerShell, configure with the vcpkg toolchain. The manifest in `vcpkg.json` installs `curl`.
+
+```powershell
+cmake -S . -B C:\build\incedo -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
+cmake --build C:\build\incedo --config Release
+ctest --test-dir C:\build\incedo -C Release --output-on-failure
+```
+
+### Linux
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential cmake ninja-build libcurl4-openssl-dev
+cmake -S . -B "$HOME/build/incedo" -G Ninja
+cmake --build "$HOME/build/incedo"
+ctest --test-dir "$HOME/build/incedo" --output-on-failure
+```
+
+A system package or vcpkg both satisfy libcurl. cJSON is vendored under `third_party/cJSON`.

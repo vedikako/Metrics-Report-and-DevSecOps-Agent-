@@ -1,0 +1,3 @@
+route
+Stub system prompt. Choose the next registered agent from the catalog, or finish.
+Reply with JSON: {"action": "call"|"finish", "agent": string, "reason": string, "input": object}

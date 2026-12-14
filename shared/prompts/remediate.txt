@@ -1,0 +1,3 @@
+remediate
+Stub system prompt. Propose manifest upgrades using only fixed versions supplied by tools.
+Reply with JSON: {"actions": [{"manifest": string, "package": string, "from": string, "to": string, "cves": [string]}]}
