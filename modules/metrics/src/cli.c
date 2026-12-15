@@ -305,7 +305,7 @@ static void finish_capture(void)
         }
         metrics_get_status(&st);
         printf("wrote %s\n", st.session_dir);
-        printf("  samples.csv\n  meta.json\n  report.html\n");
+        printf("  samples.csv\n  meta.json\n  anomalies.json\n  summary.json\n  report.html\n  report.md\n");
         printf("rows %llu\n", st.rows);
     }
     metrics_shutdown();
@@ -462,17 +462,84 @@ static int repl(void)
     }
 }
 
-int main(int argc, char **argv)
+static void print_argv_usage(void)
 {
-    if (argc > 2) {
-        fprintf(stderr, "usage: metricsctl [probe]\n");
+    fprintf(stderr, "usage: metricsctl [probe]\n");
+    fprintf(stderr, "       metricsctl analyze --session <dir>\n");
+    fprintf(stderr, "       metricsctl replay --csv <file> [--map <map.json>] --out <dir>\n");
+}
+
+static int cmd_analyze(int argc, char **argv)
+{
+    const char *dir = NULL;
+    int i;
+
+    for (i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--session") == 0 && i + 1 < argc) {
+            dir = argv[++i];
+        } else {
+            print_argv_usage();
+            return 1;
+        }
+    }
+    if (dir == NULL || dir[0] == '\0') {
+        print_argv_usage();
         return 1;
     }
-    if (argc == 2) {
-        if (strcmp(argv[1], "probe") == 0) {
-            return probe_run();
+    if (metrics_analyze_session(dir) != 0) {
+        fprintf(stderr, "%s\n", metrics_last_error());
+        return 1;
+    }
+    printf("wrote %s\n", dir);
+    printf("  anomalies.json\n  summary.json\n  report.html\n  report.md\n");
+    return 0;
+}
+
+static int cmd_replay(int argc, char **argv)
+{
+    const char *csv = NULL;
+    const char *map = NULL;
+    const char *out = NULL;
+    int i;
+
+    for (i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--csv") == 0 && i + 1 < argc) {
+            csv = argv[++i];
+        } else if (strcmp(argv[i], "--map") == 0 && i + 1 < argc) {
+            map = argv[++i];
+        } else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) {
+            out = argv[++i];
+        } else {
+            print_argv_usage();
+            return 1;
         }
-        fprintf(stderr, "usage: metricsctl [probe]\n");
+    }
+    if (csv == NULL || csv[0] == '\0' || out == NULL || out[0] == '\0') {
+        print_argv_usage();
+        return 1;
+    }
+    if (metrics_replay(csv, map, out) != 0) {
+        fprintf(stderr, "%s\n", metrics_last_error());
+        return 1;
+    }
+    printf("wrote %s\n", out);
+    printf("  samples.csv\n  meta.json\n  anomalies.json\n  summary.json\n  report.html\n  report.md\n");
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc >= 2 && strcmp(argv[1], "analyze") == 0) {
+        return cmd_analyze(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "replay") == 0) {
+        return cmd_replay(argc, argv);
+    }
+    if (argc == 2 && strcmp(argv[1], "probe") == 0) {
+        return probe_run();
+    }
+    if (argc != 1) {
+        print_argv_usage();
         return 1;
     }
     return repl();

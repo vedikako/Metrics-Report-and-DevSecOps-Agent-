@@ -1,0 +1,35 @@
+{
+  "suppressed": 0,
+  "anomalies": [
+    {
+      "id": "A001",
+      "method": "leak",
+      "metric": "mem_rss_bytes",
+      "scope": "process",
+      "pid": 4242,
+      "start_ms": 1700000000000,
+      "end_ms": 1700000179000,
+      "tolerance_ms": 3000
+    },
+    {
+      "id": "A002",
+      "method": "spike",
+      "metric": "net_rx_bps",
+      "scope": "system",
+      "pid": null,
+      "start_ms": 1700000080000,
+      "end_ms": 1700000089000,
+      "tolerance_ms": 3000
+    },
+    {
+      "id": "A003",
+      "method": "error_burst",
+      "metric": "net_errors_drops",
+      "scope": "system",
+      "pid": null,
+      "start_ms": 1700000134000,
+      "end_ms": 1700000140000,
+      "tolerance_ms": 3000
+    }
+  ]
+}

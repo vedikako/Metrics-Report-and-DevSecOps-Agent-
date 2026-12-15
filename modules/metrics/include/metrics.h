@@ -40,6 +40,15 @@ void metrics_shutdown(void);
 
 int metrics_get_status(metrics_status *out);
 
+/* Re-run detection, explanation, and both reports on an existing session. */
+int metrics_analyze_session(const char *session_dir);
+
+/* Replay csv_path through the same detect, explain, and report path as a live
+ * stop. map_path NULL reads the internal header. A map renames external
+ * columns and converts units. meta.json records source=replay and the input
+ * file name. */
+int metrics_replay(const char *csv_path, const char *map_path, const char *out_dir);
+
 /* Valid until the next metrics_* call. */
 const char *metrics_last_error(void);
 

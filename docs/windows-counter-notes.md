@@ -28,3 +28,7 @@ not zero traffic.
 | process disk read/write | GetProcessIoCounters | ok | read=843292 write=192 | not run |
 
 System memory and interface bytes succeeded on this token.
+
+## Identical disk read and write
+
+In session `20261215T121815Z`, one system sample (`timestamp_ms` 1797337099894) recorded `disk_read_bps` and `disk_write_bps` as the same non-zero value, `66678.088979`. Those are two PDH counters, `\PhysicalDisk(_Total)\Disk Read Bytes/sec` and `Disk Write Bytes/sec`. Matching to the printed precision is suspicious and should be verified on another capture: it may be a real coincidence for that second, both counters reporting one underlying value, or a double-count. Detectors do not special-case it. A blank disk cell is still "not available," not zero.

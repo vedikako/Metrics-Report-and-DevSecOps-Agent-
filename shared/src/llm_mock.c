@@ -210,6 +210,156 @@ static void join_path(char *dst, size_t dst_sz, const char *dir, const char *nam
     snprintf(dst, dst_sz, slash ? "%s%s%s" : "%s/%s%s", dir, name, ext);
 }
 
+static void append_template_insight(cJSON *insights, const cJSON *anom)
+{
+    cJSON *item;
+    cJSON *ev;
+    const cJSON *id;
+    const cJSON *method;
+    const cJSON *metric;
+    const cJSON *score;
+    char explanation[512];
+    char recommendation[256];
+
+    if (!cJSON_IsObject(anom) || insights == NULL) {
+        return;
+    }
+    id = cJSON_GetObjectItemCaseSensitive(anom, "id");
+    method = cJSON_GetObjectItemCaseSensitive(anom, "method");
+    metric = cJSON_GetObjectItemCaseSensitive(anom, "metric");
+    score = cJSON_GetObjectItemCaseSensitive(anom, "score");
+    ev = cJSON_GetObjectItemCaseSensitive(anom, "evidence");
+    if (!cJSON_IsString(id) || id->valuestring == NULL) {
+        return;
+    }
+    item = cJSON_CreateObject();
+    if (item == NULL) {
+        return;
+    }
+    cJSON_AddStringToObject(item, "anomaly_id", id->valuestring);
+    cJSON_AddStringToObject(item, "severity", "info");
+    if (cJSON_IsString(method) && method->valuestring != NULL &&
+        strcmp(method->valuestring, "leak") == 0 && cJSON_IsObject(ev)) {
+        const cJSON *slope = cJSON_GetObjectItemCaseSensitive(ev, "slope");
+        const cJSON *rise = cJSON_GetObjectItemCaseSensitive(ev, "rise_ratio");
+        const cJSON *rho = cJSON_GetObjectItemCaseSensitive(ev, "spearman_rho");
+
+        snprintf(explanation, sizeof(explanation),
+                 "mock provider, not an LLM: %s on %s; slope=%.6f rise_ratio=%.4f spearman_rho=%.4f "
+                 "score=%.4f",
+                 method->valuestring,
+                 cJSON_IsString(metric) && metric->valuestring ? metric->valuestring : "metric",
+                 cJSON_IsNumber(slope) ? slope->valuedouble : 0.0,
+                 cJSON_IsNumber(rise) ? rise->valuedouble : 0.0,
+                 cJSON_IsNumber(rho) ? rho->valuedouble : 0.0,
+                 cJSON_IsNumber(score) ? score->valuedouble : 0.0);
+        snprintf(recommendation, sizeof(recommendation),
+                 "mock provider, not an LLM: compare RSS with a baseline");
+    } else if (cJSON_IsString(method) && method->valuestring != NULL &&
+               strcmp(method->valuestring, "spike") == 0 && cJSON_IsObject(ev)) {
+        const cJSON *z = cJSON_GetObjectItemCaseSensitive(ev, "z");
+        const cJSON *median = cJSON_GetObjectItemCaseSensitive(ev, "median");
+        const cJSON *peak = cJSON_GetObjectItemCaseSensitive(ev, "peak_value");
+
+        snprintf(explanation, sizeof(explanation),
+                 "mock provider, not an LLM: %s on %s; z=%.6f median=%.6f peak=%.6f score=%.4f",
+                 method->valuestring,
+                 cJSON_IsString(metric) && metric->valuestring ? metric->valuestring : "metric",
+                 cJSON_IsNumber(z) ? z->valuedouble : 0.0,
+                 cJSON_IsNumber(median) ? median->valuedouble : 0.0,
+                 cJSON_IsNumber(peak) ? peak->valuedouble : 0.0,
+                 cJSON_IsNumber(score) ? score->valuedouble : 0.0);
+        snprintf(recommendation, sizeof(recommendation),
+                 "mock provider, not an LLM: inspect the peak interval");
+    } else {
+        snprintf(explanation, sizeof(explanation),
+                 "mock provider, not an LLM: %s on %s; score=%.4f",
+                 cJSON_IsString(method) && method->valuestring ? method->valuestring : "anomaly",
+                 cJSON_IsString(metric) && metric->valuestring ? metric->valuestring : "metric",
+                 cJSON_IsNumber(score) ? score->valuedouble : 0.0);
+        snprintf(recommendation, sizeof(recommendation),
+                 "mock provider, not an LLM: review detector evidence");
+    }
+    cJSON_AddStringToObject(item, "explanation", explanation);
+    cJSON_AddStringToObject(item, "recommendation", recommendation);
+    cJSON_AddItemToArray(insights, item);
+}
+
+static char *build_explain_from_user(const char *user, const char *fixture_path)
+{
+    cJSON *root;
+    cJSON *out;
+    cJSON *insights;
+    cJSON *anoms;
+    cJSON *item;
+    char *text;
+    FILE *probe;
+
+    root = cJSON_Parse(user != NULL ? user : "{}");
+    if (root == NULL || !cJSON_IsObject(root)) {
+        cJSON_Delete(root);
+        root = cJSON_CreateObject();
+    }
+    out = cJSON_CreateObject();
+    insights = cJSON_AddArrayToObject(out, "insights");
+    if (out == NULL || insights == NULL) {
+        cJSON_Delete(root);
+        cJSON_Delete(out);
+        return NULL;
+    }
+    cJSON_AddStringToObject(out, "summary", "mock provider, not an LLM: session summary from detector stats");
+    anoms = cJSON_GetObjectItemCaseSensitive(root, "anomalies");
+    if (cJSON_IsArray(anoms)) {
+        for (item = anoms->child; item != NULL; item = item->next) {
+            append_template_insight(insights, item);
+        }
+    }
+    /* Optional fixture may append unknown ids so grounding tests still apply. */
+    probe = fopen(fixture_path, "rb");
+    if (probe != NULL) {
+        char *fx_text;
+        cJSON *fx;
+
+        fclose(probe);
+        fx_text = json_util_read_file(fixture_path, 1024 * 1024, NULL);
+        fx = fx_text != NULL ? cJSON_Parse(fx_text) : NULL;
+        free(fx_text);
+        if (fx != NULL && cJSON_IsObject(fx)) {
+            cJSON *fx_insights = cJSON_GetObjectItemCaseSensitive(fx, "insights");
+            cJSON *fx_item;
+
+            if (cJSON_IsArray(fx_insights)) {
+                for (fx_item = fx_insights->child; fx_item != NULL; fx_item = fx_item->next) {
+                    const cJSON *fid = cJSON_GetObjectItemCaseSensitive(fx_item, "anomaly_id");
+                    int known = 0;
+                    cJSON *have;
+
+                    if (!cJSON_IsString(fid) || fid->valuestring == NULL) {
+                        continue;
+                    }
+                    for (have = insights->child; have != NULL; have = have->next) {
+                        const cJSON *hid = cJSON_GetObjectItemCaseSensitive(have, "anomaly_id");
+
+                        if (cJSON_IsString(hid) && hid->valuestring != NULL &&
+                            strcmp(hid->valuestring, fid->valuestring) == 0) {
+                            known = 1;
+                            break;
+                        }
+                    }
+                    if (!known) {
+                        cJSON_AddItemToArray(insights, cJSON_Duplicate(fx_item, 1));
+                    }
+                }
+            }
+        }
+        cJSON_Delete(fx);
+    }
+    text = cJSON_PrintUnformatted(out);
+    cJSON_Delete(root);
+    cJSON_Delete(out);
+    return text;
+}
+
 int llm_mock_complete(llm_t *llm, const char *system, const char *user,
                       char **out_text, size_t *out_len)
 {
@@ -223,7 +373,6 @@ int llm_mock_complete(llm_t *llm, const char *system, const char *user,
     size_t len;
     FILE *probe;
 
-    (void)user;
     if (out_text != NULL) {
         *out_text = NULL;
     }
@@ -234,6 +383,27 @@ int llm_mock_complete(llm_t *llm, const char *system, const char *user,
     if (prompt_name(system, name, sizeof(name)) != 0) {
         llm_set_error(llm, "mock provider keys fixtures by system-prompt name");
         return LLM_ERR_FIXTURE;
+    }
+
+    if (strcmp(name, "explain") == 0) {
+        char *built;
+
+        join_path(path, sizeof(path), llm->cfg.fixture_dir, name, ".json");
+        built = build_explain_from_user(user, path);
+        if (built == NULL) {
+            llm_set_error(llm, "out of memory");
+            return LLM_ERR_NOMEM;
+        }
+        snprintf(llm->header_names[0], sizeof(llm->header_names[0]), "%s", "X-Mock-Fixture");
+        snprintf(llm->header_values[0], sizeof(llm->header_values[0]), "%s", name);
+        llm->last_headers[0].name = llm->header_names[0];
+        llm->last_headers[0].value = llm->header_values[0];
+        llm->last_header_count = 1;
+        *out_text = built;
+        if (out_len != NULL) {
+            *out_len = strlen(built);
+        }
+        return LLM_OK;
     }
 
     join_path(path, sizeof(path), llm->cfg.fixture_dir, name, ".jsonl");

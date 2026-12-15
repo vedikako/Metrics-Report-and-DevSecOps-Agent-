@@ -1,0 +1,11 @@
+{
+  "summary": "fixture only supplies a fake id for grounding",
+  "insights": [
+    {
+      "anomaly_id": "A999",
+      "explanation": "invented cause",
+      "severity": "high",
+      "recommendation": "ignore"
+    }
+  ]
+}

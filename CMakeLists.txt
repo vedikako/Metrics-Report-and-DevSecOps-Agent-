@@ -46,9 +46,15 @@ set(METRICS_CORE_SOURCES
   modules/metrics/src/process_match.c
   modules/metrics/src/chart_svg.c
   modules/metrics/src/report_html.c
+  modules/metrics/src/report_md.c
+  modules/metrics/src/anomaly.c
+  modules/metrics/src/summary.c
+  modules/metrics/src/explain.c
+  modules/metrics/src/analyze.c
   modules/metrics/src/session.c
   modules/metrics/src/probe.c
   modules/metrics/src/meta_units.c
+  modules/metrics/src/collector_replay.c
 )
 if(WIN32)
   list(APPEND METRICS_CORE_SOURCES modules/metrics/src/collector_windows.c)
@@ -58,15 +64,24 @@ endif()
 
 add_library(metrics_core STATIC ${METRICS_CORE_SOURCES})
 target_include_directories(metrics_core PUBLIC
-  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/shared/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cJSON")
 if(WIN32)
   target_compile_definitions(metrics_core PRIVATE _WIN32_WINNT=0x0601)
-  target_link_libraries(metrics_core PUBLIC iphlpapi ws2_32 psapi pdh)
+  target_link_libraries(metrics_core PUBLIC shared iphlpapi ws2_32 psapi pdh)
+  if(NOT MSVC)
+    target_link_libraries(metrics_core PUBLIC m)
+  endif()
 else()
   find_package(Threads REQUIRED)
   target_compile_definitions(metrics_core PRIVATE _POSIX_C_SOURCE=200809L)
-  target_link_libraries(metrics_core PUBLIC Threads::Threads)
+  target_link_libraries(metrics_core PUBLIC shared Threads::Threads m)
 endif()
+
+add_executable(gen_demo_csv tests/tools/gen_demo_csv.c)
+target_include_directories(gen_demo_csv PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
 
 add_executable(metricsctl modules/metrics/src/cli.c)
 target_include_directories(metricsctl PRIVATE
@@ -125,3 +140,34 @@ target_include_directories(test_meta_units PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/tests"
   "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
 add_test(NAME meta_units COMMAND test_meta_units)
+
+add_executable(test_anomaly tests/test_anomaly.c)
+target_include_directories(test_anomaly PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/shared/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cJSON")
+target_link_libraries(test_anomaly PRIVATE metrics_core)
+add_test(NAME anomaly COMMAND test_anomaly "${CMAKE_CURRENT_SOURCE_DIR}")
+
+add_executable(test_replay_map tests/test_replay_map.c)
+target_include_directories(test_replay_map PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+target_link_libraries(test_replay_map PRIVATE metrics_core)
+add_test(NAME replay_map COMMAND test_replay_map "${CMAKE_CURRENT_SOURCE_DIR}")
+
+add_executable(test_replay_golden tests/test_replay_golden.c)
+target_include_directories(test_replay_golden PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/cJSON")
+target_link_libraries(test_replay_golden PRIVATE metrics_core)
+add_test(
+  NAME replay_golden
+  COMMAND test_replay_golden
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_BINARY_DIR}/replay-golden-out")
+set_tests_properties(replay_golden PROPERTIES
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  ENVIRONMENT "LLM_PROVIDER=mock")

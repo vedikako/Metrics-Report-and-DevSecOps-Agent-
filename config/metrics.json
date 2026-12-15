@@ -1,0 +1,18 @@
+{
+  "z_threshold": 3,
+  "spike_window": 60,
+  "spike_min_samples": 15,
+  "noise_floor_net_bps": 1000000,
+  "noise_floor_disk_bps": 10000000,
+  "noise_floor_cpu_percent": 20,
+  "noise_floor_mem_percent": 3,
+  "min_scale_net_bps": 100000,
+  "min_scale_disk_bps": 100000,
+  "min_scale_cpu_percent": 2,
+  "min_scale_mem_percent": 0.5,
+  "merge_gap": 10,
+  "max_anomalies": 10,
+  "leak_min_samples": 30,
+  "error_burst_threshold": 20,
+  "error_burst_window_ms": 10000
+}

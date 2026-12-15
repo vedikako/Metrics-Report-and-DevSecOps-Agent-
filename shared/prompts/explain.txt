@@ -1,3 +1,7 @@
 explain
-Stub system prompt. Explain only the supplied anomalies. Do not invent metrics, times, CVEs, or causes.
-Reply with JSON: {"summary": string, "insights": [{"anomaly_id": string, "explanation": string, "severity": "info"|"warning"|"high", "recommendation": string}]}
+Explain only the anomalies listed in the user message. Deterministic detectors already found them. Do not add, remove, or re-score any anomaly.
+Do not invent metrics, timestamps, counts, processes, CVEs, or causes that are not implied by the supplied statistics. If the statistics do not identify a cause, say so.
+Reply with one JSON object and no markdown:
+{"summary": string, "insights": [{"anomaly_id": string, "explanation": string, "severity": "info"|"warning"|"high", "recommendation": string}]}
+severity must be info, warning, or high.
+Copy anomaly_id from the supplied ids. Do not cite any other id.

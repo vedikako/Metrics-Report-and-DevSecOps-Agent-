@@ -57,3 +57,25 @@ ctest --test-dir "$HOME/build/incedo" --output-on-failure
 ```
 
 A system package or vcpkg both satisfy libcurl. cJSON is vendored under `third_party/cJSON`.
+
+## Replay demo
+
+Run from the repository root so `config/metrics.json` and `shared/prompts/explain.txt` resolve. `LLM_PROVIDER=mock` keeps the explainer on the in-process fixture.
+
+Windows:
+
+```powershell
+$env:LLM_PROVIDER = "mock"
+C:\build\incedo\metricsctl.exe replay --csv modules\metrics\data\demo.csv --out sessions\replay-demo
+```
+
+Linux:
+
+```bash
+export LLM_PROVIDER=mock
+"$HOME/build/incedo/metricsctl" replay --csv modules/metrics/data/demo.csv --out sessions/replay-demo
+```
+
+`sessions/replay-demo/report.html` shows exactly three anomalies: one `net_rx_bps` spike, one error burst, and one process-scope memory leak. Each block places the detector evidence beside the explanation. The directory also holds `samples.csv`, `meta.json` (`source` is `replay`, `input_file` is `demo.csv`), `anomalies.json`, `summary.json`, and `report.md`. Isolation Forest was cut; those three detectors produced the rows.
+
+`metricsctl replay --csv <file> --map <map.json> --out <dir>` reads an external CSV. `config/replay-map.example.json` names each external header, the internal field, a unit (`bytes`, `bits`, or `count`), and a kind (`gauge`, `rate`, or `cumulative`). Cumulative columns use the same wrap-safe delta as live capture. A missing column stays blank.

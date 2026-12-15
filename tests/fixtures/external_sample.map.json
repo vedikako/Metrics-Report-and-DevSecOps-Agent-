@@ -1,0 +1,11 @@
+{
+  "columns": [
+    {"header": "time_ms", "field": "timestamp_ms"},
+    {"header": "host", "field": "scope"},
+    {"header": "rx_bit_rate", "field": "net_rx_bps", "unit": "bits", "kind": "rate"},
+    {"header": "tx_bit_rate", "field": "net_tx_bps", "unit": "bits", "kind": "rate"},
+    {"header": "err_total", "field": "net_rx_errors", "unit": "count", "kind": "cumulative"},
+    {"header": "rss_bytes", "field": "mem_rss_bytes", "unit": "bytes", "kind": "gauge"},
+    {"header": "disk_read_bits_total", "field": "disk_read_bps", "unit": "bits", "kind": "cumulative"}
+  ]
+}

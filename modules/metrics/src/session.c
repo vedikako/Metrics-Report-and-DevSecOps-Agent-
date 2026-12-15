@@ -1,18 +1,20 @@
 #include "metrics.h"
 
+#include "analyze.h"
 #include "collector.h"
+#include "collector_replay.h"
 #include "csv_store.h"
 #include "meta_units.h"
 #include "os_util.h"
 #include "process_match.h"
 #include "rate.h"
-#include "report.h"
 
 #include <inttypes.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -34,7 +36,6 @@ static unsigned long g_pid;
 static char g_process_name[260];
 static char g_session_dir[1024];
 static char g_csv_path[1200];
-static char g_html_path[1200];
 static char g_meta_path[1200];
 static char g_started_utc[40];
 static char g_stopped_utc[40];
@@ -371,7 +372,6 @@ int metrics_init(const metrics_options *opt)
         return METRICS_ERR;
     }
     if (path_join(g_csv_path, sizeof(g_csv_path), g_session_dir, "samples.csv") != 0 ||
-        path_join(g_html_path, sizeof(g_html_path), g_session_dir, "report.html") != 0 ||
         path_join(g_meta_path, sizeof(g_meta_path), g_session_dir, "meta.json") != 0) {
         set_error("session path is too long");
         return METRICS_ERR;
@@ -425,8 +425,7 @@ int metrics_stop(void)
 {
     stored_sample *rows = NULL;
     size_t count = 0;
-    report_info info;
-    int rc = METRICS_OK;
+    char err[1024];
 
     if (!g_running) {
         set_error("not running");
@@ -443,28 +442,219 @@ int metrics_stop(void)
         return METRICS_ERR;
     }
     atomic_store(&g_rows, (uint64_t)count);
-    memset(&info, 0, sizeof(info));
-    info.session_dir = g_session_dir;
-    info.interval_ms = g_interval_ms;
-    info.pid_ok = g_have_pid;
-    info.pid = g_pid;
-    info.process_name = g_process_name;
-    info.started_utc = g_started_utc;
-    info.stopped_utc = g_stopped_utc;
-    info.rows = count;
+    csv_store_rows_free(rows);
     if (write_meta(count) != 0) {
         set_error("could not write meta.json");
-        rc = METRICS_ERR;
+        return METRICS_ERR;
     }
-    if (report_html_write(g_html_path, &info, rows, count) != 0) {
-        set_error("could not write report.html");
-        rc = METRICS_ERR;
+    if (analyze_run(g_session_dir, err, sizeof(err)) != 0) {
+        set_error(err[0] != '\0' ? err : "analysis failed");
+        return METRICS_ERR;
     }
-    csv_store_rows_free(rows);
-    if (rc == METRICS_OK) {
-        clear_error();
+    clear_error();
+    return METRICS_OK;
+}
+
+int metrics_analyze_session(const char *session_dir)
+{
+    char err[1024];
+
+    if (session_dir == NULL || session_dir[0] == '\0') {
+        set_error("session directory is required");
+        return METRICS_ERR;
     }
-    return rc;
+    if (analyze_run(session_dir, err, sizeof(err)) != 0) {
+        set_error(err[0] != '\0' ? err : "analysis failed");
+        return METRICS_ERR;
+    }
+    clear_error();
+    return METRICS_OK;
+}
+
+static const char *path_base(const char *path)
+{
+    const char *base = path;
+    const char *p;
+
+    if (path == NULL) {
+        return "";
+    }
+    for (p = path; *p != '\0'; p++) {
+        if (*p == '/' || *p == '\\') {
+            base = p + 1;
+        }
+    }
+    return base;
+}
+
+static void format_utc_ms(char *buf, size_t n, uint64_t ms)
+{
+    time_t sec;
+    struct tm tmv;
+
+    if (buf == NULL || n == 0) {
+        return;
+    }
+    buf[0] = '\0';
+    sec = (time_t)(ms / 1000ULL);
+#ifdef _WIN32
+    if (gmtime_s(&tmv, &sec) != 0) {
+        return;
+    }
+#else
+    if (gmtime_r(&sec, &tmv) == NULL) {
+        return;
+    }
+#endif
+    strftime(buf, n, "%Y%m%dT%H%M%SZ", &tmv);
+}
+
+static int infer_interval_ms(const stored_sample *rows, size_t count)
+{
+    size_t i;
+
+    for (i = 1; i < count; i++) {
+        if (rows[i].timestamp_ms > rows[i - 1].timestamp_ms) {
+            uint64_t dt = rows[i].timestamp_ms - rows[i - 1].timestamp_ms;
+
+            if (dt > 0 && dt <= 86400000ULL) {
+                return (int)dt;
+            }
+        }
+    }
+    return 1000;
+}
+
+static int write_replay_meta(const char *path, const char *input_file, const stored_sample *rows,
+                             size_t count)
+{
+    FILE *fp;
+    char started[40];
+    char stopped[40];
+    char pname[260];
+    int have_pid = 0;
+    unsigned long pid = 0;
+    size_t i;
+    int interval;
+
+    started[0] = '\0';
+    stopped[0] = '\0';
+    pname[0] = '\0';
+    interval = infer_interval_ms(rows, count);
+    if (count > 0) {
+        format_utc_ms(started, sizeof(started), rows[0].timestamp_ms);
+        format_utc_ms(stopped, sizeof(stopped), rows[count - 1].timestamp_ms);
+    }
+    for (i = 0; i < count; i++) {
+        if (rows[i].pid_ok) {
+            have_pid = 1;
+            pid = rows[i].pid;
+            snprintf(pname, sizeof(pname), "%s", rows[i].process_name);
+            break;
+        }
+    }
+    fp = fopen(path, "wb");
+    if (fp == NULL) {
+        return -1;
+    }
+    fputs("{\n", fp);
+    fputs("  \"source\": \"replay\",\n", fp);
+    fputs("  \"input_file\": \"", fp);
+    json_escape(fp, input_file);
+    fputs("\",\n", fp);
+    fputs("  \"started_utc\": \"", fp);
+    json_escape(fp, started);
+    fputs("\",\n", fp);
+    fputs("  \"stopped_utc\": \"", fp);
+    json_escape(fp, stopped);
+    fputs("\",\n", fp);
+    fprintf(fp, "  \"interval_ms\": %d,\n", interval);
+    if (have_pid) {
+        fprintf(fp, "  \"pid\": %lu,\n", pid);
+    } else {
+        fputs("  \"pid\": null,\n", fp);
+    }
+    fputs("  \"process_name\": \"", fp);
+    json_escape(fp, pname);
+    fputs("\",\n", fp);
+    fputs("  \"platform\": \"replay\",\n", fp);
+    fputs("  \"mem_total_bytes\": null,\n", fp);
+    fputs("  \"units\": ", fp);
+    if (meta_write_units_object(fp) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    fputs(",\n", fp);
+    fprintf(fp, "  \"rows\": %llu\n", (unsigned long long)count);
+    fputs("}\n", fp);
+    if (fclose(fp) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+int metrics_replay(const char *csv_path, const char *map_path, const char *out_dir)
+{
+    stored_sample *rows = NULL;
+    size_t count = 0;
+    csv_store *store = NULL;
+    char err[1024];
+    char csv_out[1200];
+    char meta_out[1200];
+    const char *base;
+    size_t i;
+
+    if (csv_path == NULL || csv_path[0] == '\0' || out_dir == NULL || out_dir[0] == '\0') {
+        set_error("replay needs --csv and --out");
+        return METRICS_ERR;
+    }
+    base = path_base(csv_path);
+    if (base[0] == '\0') {
+        set_error("replay CSV path has no file name");
+        return METRICS_ERR;
+    }
+    err[0] = '\0';
+    if (replay_read(csv_path, map_path, &rows, &count, err, sizeof(err)) != 0) {
+        set_error(err[0] != '\0' ? err : "could not read the replay CSV");
+        return METRICS_ERR;
+    }
+    if (os_mkdir_p(out_dir) != 0) {
+        replay_rows_free(rows);
+        set_error("could not create the session directory");
+        return METRICS_ERR;
+    }
+    if (path_join(csv_out, sizeof(csv_out), out_dir, "samples.csv") != 0 ||
+        path_join(meta_out, sizeof(meta_out), out_dir, "meta.json") != 0) {
+        replay_rows_free(rows);
+        set_error("session path is too long");
+        return METRICS_ERR;
+    }
+    if (csv_store_open(&store, csv_out) != 0) {
+        replay_rows_free(rows);
+        set_error("could not open samples.csv");
+        return METRICS_ERR;
+    }
+    for (i = 0; i < count; i++) {
+        if (csv_store_append(store, &rows[i]) != 0) {
+            csv_store_close(store);
+            replay_rows_free(rows);
+            set_error("could not write samples.csv");
+            return METRICS_ERR;
+        }
+    }
+    csv_store_close(store);
+    if (write_replay_meta(meta_out, base, rows, count) != 0) {
+        replay_rows_free(rows);
+        set_error("could not write meta.json");
+        return METRICS_ERR;
+    }
+    replay_rows_free(rows);
+    if (analyze_run(out_dir, err, sizeof(err)) != 0) {
+        set_error(err[0] != '\0' ? err : "analysis failed");
+        return METRICS_ERR;
+    }
+    clear_error();
+    return METRICS_OK;
 }
 
 void metrics_shutdown(void)
