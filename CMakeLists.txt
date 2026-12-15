@@ -38,8 +38,40 @@ target_include_directories(shared
 )
 target_link_libraries(shared PUBLIC cjson CURL::libcurl)
 
+set(METRICS_CORE_SOURCES
+  modules/metrics/src/os_util.c
+  modules/metrics/src/rate.c
+  modules/metrics/src/csv_store.c
+  modules/metrics/src/proc_parse.c
+  modules/metrics/src/process_match.c
+  modules/metrics/src/chart_svg.c
+  modules/metrics/src/report_html.c
+  modules/metrics/src/session.c
+  modules/metrics/src/probe.c
+  modules/metrics/src/meta_units.c
+)
+if(WIN32)
+  list(APPEND METRICS_CORE_SOURCES modules/metrics/src/collector_windows.c)
+else()
+  list(APPEND METRICS_CORE_SOURCES modules/metrics/src/collector_linux.c)
+endif()
+
+add_library(metrics_core STATIC ${METRICS_CORE_SOURCES})
+target_include_directories(metrics_core PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+if(WIN32)
+  target_compile_definitions(metrics_core PRIVATE _WIN32_WINNT=0x0601)
+  target_link_libraries(metrics_core PUBLIC iphlpapi ws2_32 psapi pdh)
+else()
+  find_package(Threads REQUIRED)
+  target_compile_definitions(metrics_core PRIVATE _POSIX_C_SOURCE=200809L)
+  target_link_libraries(metrics_core PUBLIC Threads::Threads)
+endif()
+
 add_executable(metricsctl modules/metrics/src/cli.c)
-target_link_libraries(metricsctl PRIVATE shared)
+target_include_directories(metricsctl PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+target_link_libraries(metricsctl PRIVATE metrics_core)
 
 add_executable(secagent modules/secagent/src/main.c)
 target_link_libraries(secagent PRIVATE shared)
@@ -58,3 +90,38 @@ add_test(
   NAME llm_retry
   COMMAND test_llm_retry "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/llm"
 )
+
+add_executable(test_csv_roundtrip
+  tests/test_csv_roundtrip.c
+  modules/metrics/src/csv_store.c)
+target_include_directories(test_csv_roundtrip PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+add_test(NAME csv_roundtrip COMMAND test_csv_roundtrip)
+
+add_executable(test_rate_wrap
+  tests/test_rate_wrap.c
+  modules/metrics/src/rate.c)
+target_include_directories(test_rate_wrap PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+add_test(NAME rate_wrap COMMAND test_rate_wrap)
+
+add_executable(test_proc_parse
+  tests/test_proc_parse.c
+  modules/metrics/src/proc_parse.c)
+target_include_directories(test_proc_parse PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+add_test(
+  NAME proc_parse
+  COMMAND test_proc_parse "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/proc"
+)
+
+add_executable(test_meta_units
+  tests/test_meta_units.c
+  modules/metrics/src/meta_units.c)
+target_include_directories(test_meta_units PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  "${CMAKE_CURRENT_SOURCE_DIR}/modules/metrics/include")
+add_test(NAME meta_units COMMAND test_meta_units)

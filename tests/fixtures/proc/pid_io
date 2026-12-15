@@ -1,0 +1,7 @@
+cancelled_write_bytes: 111
+rchar: 11
+wchar: 22
+syscr: 1
+syscw: 2
+read_bytes: 4096
+write_bytes: 8192
