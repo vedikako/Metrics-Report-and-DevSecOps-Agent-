@@ -1,0 +1,4 @@
+{"action": "call", "agent": "agent_does_not_exist", "reason": "hallucinated name", "input": {}}
+{"action": "call", "agent": "sbom", "reason": "retry with registered agent", "input": {}}
+{"action": "call", "agent": "report", "reason": "summarize", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

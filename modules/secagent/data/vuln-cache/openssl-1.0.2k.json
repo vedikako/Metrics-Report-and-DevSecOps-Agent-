@@ -1,0 +1,54 @@
+{
+    "retrieval_date":  "2026-12-15",
+    "package":  "openssl",
+    "ecosystem":  "OpenSSL",
+    "version":  "1.0.2k",
+    "source":  "osv",
+    "osv_query":  {
+                      "version":  "1.0.2k-1",
+                      "ecosystem":  "Debian",
+                      "package":  "openssl"
+                  },
+    "findings":  [
+                     {
+                         "cve":  "CVE-2016-7053",
+                         "osv_id":  "DEBIAN-CVE-2016-7053",
+                         "cvss":  null,
+                         "severity":  null,
+                         "fixed_versions":  [
+                                                "1.1.1w"
+                                            ],
+                         "summary":  "OpenSSL vulnerability CVE-2016-7053 affecting 1.0.2k"
+                     },
+                     {
+                         "cve":  "CVE-2016-7054",
+                         "osv_id":  "DEBIAN-CVE-2016-7054",
+                         "cvss":  null,
+                         "severity":  null,
+                         "fixed_versions":  [
+                                                "1.1.1w"
+                                            ],
+                         "summary":  "OpenSSL vulnerability CVE-2016-7054 affecting 1.0.2k"
+                     },
+                     {
+                         "cve":  "CVE-2016-7055",
+                         "osv_id":  "DEBIAN-CVE-2016-7055",
+                         "cvss":  null,
+                         "severity":  null,
+                         "fixed_versions":  [
+                                                "1.1.1w"
+                                            ],
+                         "summary":  "OpenSSL vulnerability CVE-2016-7055 affecting 1.0.2k"
+                     },
+                     {
+                         "cve":  "CVE-2017-3730",
+                         "osv_id":  "DEBIAN-CVE-2017-3730",
+                         "cvss":  null,
+                         "severity":  null,
+                         "fixed_versions":  [
+                                                "1.1.1w"
+                                            ],
+                         "summary":  "OpenSSL vulnerability CVE-2017-3730 affecting 1.0.2k"
+                     }
+                 ]
+}

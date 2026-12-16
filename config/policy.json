@@ -1,0 +1,12 @@
+{
+  "license_deny": ["GPL-2.0", "GPL-3.0", "AGPL-3.0", "SSPL-1.0"],
+  "approval_mode": "auto",
+  "manifest_allowlist": [
+    "requirements.txt",
+    "package.json",
+    "openssl.version",
+    "pom.xml"
+  ],
+  "osv_enabled": false,
+  "max_steps": 12
+}

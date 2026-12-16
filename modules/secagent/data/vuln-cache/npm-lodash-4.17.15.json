@@ -1,0 +1,59 @@
+{
+    "retrieval_date":  "2026-12-15",
+    "package":  "lodash",
+    "ecosystem":  "npm",
+    "version":  "4.17.15",
+    "source":  "osv",
+    "findings":  [
+                     {
+                         "cve":  "CVE-2020-28500",
+                         "osv_id":  "GHSA-29mw-wpgm-hmr9",
+                         "cvss":  "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                         "severity":  "MODERATE",
+                         "fixed_versions":  [
+                                                "4.17.21"
+                                            ],
+                         "summary":  "Regular Expression Denial of Service (ReDoS) in lodash"
+                     },
+                     {
+                         "cve":  "CVE-2021-23337",
+                         "osv_id":  "GHSA-35jh-r3h4-6jhm",
+                         "cvss":  "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+                         "severity":  "HIGH",
+                         "fixed_versions":  [
+                                                "4.17.21"
+                                            ],
+                         "summary":  "Command Injection in lodash"
+                     },
+                     {
+                         "cve":  "CVE-2020-8203",
+                         "osv_id":  "GHSA-p6mc-m468-83gw",
+                         "cvss":  "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H",
+                         "severity":  "HIGH",
+                         "fixed_versions":  [
+                                                "4.17.19"
+                                            ],
+                         "summary":  "Prototype Pollution in lodash"
+                     },
+                     {
+                         "cve":  "CVE-2026-4800",
+                         "osv_id":  "GHSA-r5fr-rjxr-66jc",
+                         "cvss":  "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                         "severity":  "HIGH",
+                         "fixed_versions":  [
+                                                "4.18.0"
+                                            ],
+                         "summary":  "lodash vulnerable to Code Injection via `_.template` imports key names"
+                     },
+                     {
+                         "cve":  "CVE-2025-13465",
+                         "osv_id":  "GHSA-xxjr-mmjv-4gpg",
+                         "cvss":  "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:H/SI:H/SA:H/E:P",
+                         "severity":  "MODERATE",
+                         "fixed_versions":  [
+                                                "4.17.23"
+                                            ],
+                         "summary":  "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions"
+                     }
+                 ]
+}

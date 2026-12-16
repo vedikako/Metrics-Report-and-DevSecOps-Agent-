@@ -58,6 +58,32 @@ ctest --test-dir "$HOME/build/incedo" --output-on-failure
 
 A system package or vcpkg both satisfy libcurl. cJSON is vendored under `third_party/cJSON`.
 
+## Secagent (Python 3.11+)
+
+Phase 4 scan slice lives in `modules/secagent`. Create a local venv (gitignored) and install the package editable with pytest:
+
+```powershell
+cd modules\secagent
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+$env:SECAGENT_LLM = "mock"
+pytest -q
+secagent agents
+```
+
+Prepare a sandbox copy of `samples/vulnerable-app`, then run with the mock router script:
+
+```powershell
+$env:SECAGENT_LLM = "mock"
+$env:SECAGENT_MOCK_SCRIPT = "$PWD\tests\fixtures\route_order_sbom_vuln_license.jsonl"
+secagent prepare --sample ..\..\samples\vulnerable-app --out ..\..\runs\demo\workdir
+secagent run --repo ..\..\runs\demo\workdir --mode auto --run-dir ..\..\runs\demo
+```
+
+Do not point `--repo` at this monorepo or a dirty tree; the CLI refuses those. Details: `modules/secagent/README.md`.
+
 ## Replay demo
 
 Run from the repository root so `config/metrics.json` and `shared/prompts/explain.txt` resolve. `LLM_PROVIDER=mock` keeps the explainer on the in-process fixture.

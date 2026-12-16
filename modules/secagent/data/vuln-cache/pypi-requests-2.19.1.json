@@ -1,0 +1,59 @@
+{
+    "retrieval_date":  "2026-12-15",
+    "package":  "requests",
+    "ecosystem":  "PyPI",
+    "version":  "2.19.1",
+    "source":  "osv",
+    "findings":  [
+                     {
+                         "cve":  "CVE-2024-47081",
+                         "osv_id":  "GHSA-9hjg-9r4m-mvj7",
+                         "cvss":  "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:N/A:N",
+                         "severity":  "MODERATE",
+                         "fixed_versions":  [
+                                                "2.32.4"
+                                            ],
+                         "summary":  "Requests vulnerable to .netrc credentials leak via malicious URLs"
+                     },
+                     {
+                         "cve":  "CVE-2024-35195",
+                         "osv_id":  "GHSA-9wx4-h78v-vm56",
+                         "cvss":  "CVSS:3.1/AV:L/AC:H/PR:H/UI:R/S:U/C:H/I:H/A:N",
+                         "severity":  "MODERATE",
+                         "fixed_versions":  [
+                                                "2.32.0"
+                                            ],
+                         "summary":  "Requests `Session` object does not verify requests after making first request with verify=False"
+                     },
+                     {
+                         "cve":  "CVE-2026-25645",
+                         "osv_id":  "GHSA-gc5v-m9x4-r6x2",
+                         "cvss":  "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:N/I:H/A:N",
+                         "severity":  "MODERATE",
+                         "fixed_versions":  [
+                                                "2.33.0"
+                                            ],
+                         "summary":  "Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function"
+                     },
+                     {
+                         "cve":  "CVE-2023-32681",
+                         "osv_id":  "GHSA-j8r2-6x86-q33q",
+                         "cvss":  "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:N/A:N",
+                         "severity":  "MODERATE",
+                         "fixed_versions":  [
+                                                "2.31.0"
+                                            ],
+                         "summary":  "Unintended leak of Proxy-Authorization header in requests"
+                     },
+                     {
+                         "cve":  "CVE-2018-18074",
+                         "osv_id":  "GHSA-x84v-xcm2-53pg",
+                         "cvss":  "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+                         "severity":  "HIGH",
+                         "fixed_versions":  [
+                                                "2.20.0"
+                                            ],
+                         "summary":  "Insufficiently Protected Credentials in Requests"
+                     }
+                 ]
+}

@@ -1,0 +1,5 @@
+{"action": "call", "agent": "sbom", "reason": "inventory first", "input": {}}
+{"action": "call", "agent": "vuln", "reason": "lookup cves", "input": {}}
+{"action": "call", "agent": "license", "reason": "check licenses", "input": {}}
+{"action": "call", "agent": "report", "reason": "write report", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

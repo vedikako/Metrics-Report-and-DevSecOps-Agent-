@@ -1,0 +1,5 @@
+{"action": "call", "agent": "vuln", "reason": "too early", "input": {}}
+{"action": "call", "agent": "sbom", "reason": "inventory after policy reject", "input": {}}
+{"action": "call", "agent": "vuln", "reason": "now allowed", "input": {}}
+{"action": "call", "agent": "report", "reason": "summarize", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

@@ -2,3 +2,9 @@ sessions/
 runs/
 build/
 config/llm.json
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+modules/secagent/.venv/
