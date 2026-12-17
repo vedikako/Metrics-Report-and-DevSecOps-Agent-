@@ -1,0 +1,6 @@
+{"action": "call", "agent": "sbom", "reason": "inventory first", "input": {}}
+{"action": "call", "agent": "vuln", "reason": "lookup cves", "input": {}}
+{"action": "call", "agent": "remediate", "reason": "plan fixes", "input": {}}
+{"action": "call", "agent": "upgrade", "reason": "needs approval", "input": {}}
+{"action": "call", "agent": "report", "reason": "summarize without editing", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 import os
 import re
@@ -16,6 +17,23 @@ from secagent.paths import find_repo_root, llm_config_path, prompts_dir
 SECRET_RE = re.compile(
     r"(?i)(api[_-]?key|authorization|bearer)\s*[:=]\s*([^\s,;\"']+)"
 )
+
+
+_CURRENT_LLM: contextvars.ContextVar = contextvars.ContextVar(
+    "secagent_current_llm", default=None
+)
+
+
+def set_current_llm(client: Any):
+    return _CURRENT_LLM.set(client)
+
+
+def reset_current_llm(token: contextvars.Token) -> None:
+    _CURRENT_LLM.reset(token)
+
+
+def get_current_llm() -> Any:
+    return _CURRENT_LLM.get()
 
 
 def redact(text: str) -> str:

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import os
+import stat
 import subprocess
+import uuid
 from pathlib import Path
 
 import pytest
 
 from secagent.git_safety import GitSafetyError, assert_safe_repo
-from secagent.prepare import prepare
+from secagent.prepare import prepare, remove_tree_inside_runs
 
 
 def test_refuse_monorepo(repo_root: Path) -> None:
@@ -52,3 +55,22 @@ def test_prepare_sets_local_identity_only(
     )
     assert before.stdout == after.stdout
     assert before.returncode == after.returncode
+
+
+def test_prepare_replaces_readonly_workdir(sample_dir: Path, repo_root: Path) -> None:
+    parent = repo_root / "runs" / f"pytest-ro-{uuid.uuid4().hex}"
+    workdir = parent / "workdir"
+    workdir.mkdir(parents=True)
+    locked = workdir / "locked.txt"
+    locked.write_text("readonly", encoding="utf-8")
+    os.chmod(locked, stat.S_IREAD)
+    assert not (locked.stat().st_mode & stat.S_IWRITE)
+    try:
+        result = prepare(sample=sample_dir, out=workdir, repo_root=repo_root)
+        assert result == workdir.resolve()
+        assert not locked.exists()
+        assert (workdir / "requirements.txt").is_file()
+        assert (workdir / ".git").exists()
+    finally:
+        if parent.exists():
+            remove_tree_inside_runs(parent, repo_root)

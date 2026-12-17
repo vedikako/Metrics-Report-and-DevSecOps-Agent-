@@ -1,0 +1,3 @@
+{"action": "call", "agent": "upgrade", "reason": "too early", "input": {}}
+{"action": "call", "agent": "sbom", "reason": "retry after policy reject", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

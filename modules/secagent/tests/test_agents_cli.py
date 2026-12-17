@@ -13,15 +13,23 @@ from secagent.registry import build_default_registry
 from secagent.state import new_state
 
 
-def test_agents_lists_four() -> None:
+def test_agents_lists_registered() -> None:
     reg = build_default_registry()
-    assert set(reg.names()) == {"sbom", "vuln", "license", "report"}
+    assert set(reg.names()) == {
+        "sbom",
+        "vuln",
+        "license",
+        "remediate",
+        "upgrade",
+        "verify",
+        "report",
+    }
 
 
 def test_cli_agents(capsys) -> None:
     assert main(["agents"]) == 0
     out = capsys.readouterr().out
-    for name in ("sbom", "vuln", "license", "report"):
+    for name in ("sbom", "vuln", "license", "remediate", "upgrade", "verify", "report"):
         assert name in out
 
 

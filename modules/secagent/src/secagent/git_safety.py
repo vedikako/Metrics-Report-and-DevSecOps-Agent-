@@ -12,7 +12,14 @@ class GitSafetyError(RuntimeError):
     pass
 
 
+_FORBIDDEN = {"push", "merge", "clean"}
+
+
 def run_git(args: list[str], cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
+    if any(arg in _FORBIDDEN for arg in args):
+        raise GitSafetyError(f"refusing git {args[0] if args else ''}")
+    if "--global" in args:
+        raise GitSafetyError("refusing git config --global")
     cmd = ["git", *args]
     result = subprocess.run(
         cmd,
@@ -27,6 +34,11 @@ def run_git(args: list[str], cwd: Path | None = None, check: bool = True) -> sub
             f"git {' '.join(args)} failed ({result.returncode}): {result.stderr.strip()}"
         )
     return result
+
+
+def git_head(repo: Path) -> str:
+    result = run_git(["rev-parse", "HEAD"], cwd=repo)
+    return result.stdout.strip()
 
 
 def git_toplevel(repo: Path) -> Path:

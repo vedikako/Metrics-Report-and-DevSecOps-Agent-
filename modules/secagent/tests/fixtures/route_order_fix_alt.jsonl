@@ -1,0 +1,8 @@
+{"action": "call", "agent": "sbom", "reason": "inventory first", "input": {}}
+{"action": "call", "agent": "vuln", "reason": "lookup cves", "input": {}}
+{"action": "call", "agent": "remediate", "reason": "plan fixes before license", "input": {}}
+{"action": "call", "agent": "upgrade", "reason": "apply plan on a sandbox branch", "input": {}}
+{"action": "call", "agent": "verify", "reason": "test and cache rescan", "input": {}}
+{"action": "call", "agent": "license", "reason": "licenses after verify", "input": {}}
+{"action": "call", "agent": "report", "reason": "write report", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

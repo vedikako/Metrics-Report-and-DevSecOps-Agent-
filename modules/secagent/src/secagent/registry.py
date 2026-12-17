@@ -43,8 +43,11 @@ class Registry:
 
 def build_default_registry() -> Registry:
     from secagent.agents import license as license_agent
+    from secagent.agents import remediate as remediate_agent
     from secagent.agents import report as report_agent
     from secagent.agents import sbom as sbom_agent
+    from secagent.agents import upgrade as upgrade_agent
+    from secagent.agents import verify as verify_agent
     from secagent.agents import vuln as vuln_agent
 
     reg = Registry()
@@ -62,6 +65,21 @@ def build_default_registry() -> Registry:
         "license",
         "flag licenses that are problematic for a proprietary product",
         license_agent.run,
+    )
+    reg.register(
+        "remediate",
+        "propose manifest upgrades that remove found CVEs, using only fixed versions supplied by tools",
+        remediate_agent.run,
+    )
+    reg.register(
+        "upgrade",
+        "apply an approved remediation plan to manifests on a new git branch",
+        upgrade_agent.run,
+    )
+    reg.register(
+        "verify",
+        "run the project test command and re-scan manifest pins against the vulnerability cache; roll back the branch if tests fail or the cache still reports CVEs",
+        verify_agent.run,
     )
     reg.register(
         "report",

@@ -44,6 +44,48 @@ def has_reportable(state: dict[str, Any]) -> bool:
     return False
 
 
+# Prompt-mode y/n is implemented. Set False only if this phase cuts it.
+PROMPT_MODE_ENABLED = True
+
+
+def prompt_treated_as_auto(state: dict[str, Any]) -> bool:
+    mode = str(state.get("mode") or "").lower()
+    return mode == "prompt" and not PROMPT_MODE_ENABLED
+
+
+def _approval_error(state: dict[str, Any]) -> str | None:
+    """auto and ci skip the question. prompt asks y/n before upgrade edits."""
+    mode = str(state.get("mode") or "auto").lower()
+    if mode in ("auto", "ci"):
+        return None
+    if mode != "prompt":
+        return f"upgrade approval mode {mode!r} is not supported"
+    if not PROMPT_MODE_ENABLED:
+        return None
+    if state.get("approved") is True:
+        return None
+    if state.get("approved") is False:
+        return "upgrade requires approval"
+    actions = (state.get("plan") or {}).get("actions") or []
+    print("Proposed remediation plan:", flush=True)
+    for action in actions:
+        print(
+            f"  {action.get('manifest')}: {action.get('package')} "
+            f"{action.get('from')} -> {action.get('to')}",
+            flush=True,
+        )
+    print("Apply these edits on a sandbox branch? [y/n]", flush=True)
+    try:
+        answer = input().strip().lower()
+    except EOFError:
+        answer = "n"
+    if answer in ("y", "yes"):
+        state["approved"] = True
+        return None
+    state["approved"] = False
+    return "upgrade requires approval"
+
+
 def check_call(agent: str, state: dict[str, Any]) -> str | None:
     """Return an error message if the call is blocked, else None."""
     if agent in ("vuln", "license") and not has_sbom(state):
@@ -56,6 +98,9 @@ def check_call(agent: str, state: dict[str, Any]) -> str | None:
         plan = state.get("plan")
         if not isinstance(plan, dict) or not plan.get("actions"):
             return "upgrade requires a non-empty remediation plan"
+        approval = _approval_error(state)
+        if approval:
+            return approval
     if agent == "verify":
         if not state.get("upgrade"):
             return "verify requires an upgrade result"

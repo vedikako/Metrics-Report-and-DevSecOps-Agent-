@@ -8,7 +8,7 @@ from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from secagent.llm import LlmClient, load_prompt
+from secagent.llm import LlmClient, load_prompt, reset_current_llm, set_current_llm
 from secagent.policy import check_call, load_policy
 from secagent.registry import Registry, build_default_registry
 from secagent.state import apply_agent_patch, save_state, state_digest
@@ -33,8 +33,21 @@ def degraded_run(
     run_state: dict[str, Any],
     registry: Registry,
     run_dir: Path,
+    llm: LlmClient | None = None,
 ) -> dict[str, Any]:
     """Fixed safe order used only after two router failures. Not graph edges."""
+    token = set_current_llm(llm)
+    try:
+        return _degraded_run(run_state, registry, run_dir)
+    finally:
+        reset_current_llm(token)
+
+
+def _degraded_run(
+    run_state: dict[str, Any],
+    registry: Registry,
+    run_dir: Path,
+) -> dict[str, Any]:
     run_state["degraded"] = True
     run_state["last_error"] = "router failed twice; entering degraded order"
     for name in DEGRADED_ORDER:
@@ -214,7 +227,11 @@ def build_graph(
             agent_input = dict(pending.get("input") or {})
             agent_input.setdefault("repo", run_state.get("repo"))
             agent_input.setdefault("run_dir", str(run_dir))
-            patch = entry.fn(run_state, agent_input)
+            token = set_current_llm(llm)
+            try:
+                patch = entry.fn(run_state, agent_input)
+            finally:
+                reset_current_llm(token)
             apply_agent_patch(
                 run_state,
                 name,
@@ -231,7 +248,7 @@ def build_graph(
     def degrade_node(gs: GraphState) -> GraphState:
         run_state = gs["run_state"]
         run_dir = Path(gs["run_dir"])
-        degraded_run(run_state, registry, run_dir)
+        degraded_run(run_state, registry, run_dir, llm=llm)
         gs["finished"] = True
         gs["route"] = "finish"
         persist(gs)

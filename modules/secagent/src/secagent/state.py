@@ -121,6 +121,12 @@ def state_digest(state: dict[str, Any]) -> dict[str, Any]:
             if isinstance(r, dict) and r.get("verdict") == "deny"
         ],
         "has_licenses": bool(verdicts),
+        "has_plan": bool(isinstance(state.get("plan"), dict) and (state.get("plan") or {}).get("actions")),
+        "has_upgrade": bool(isinstance(state.get("upgrade"), dict) and state.get("upgrade")),
+        "has_verify": bool(isinstance(state.get("verify"), dict) and state.get("verify")),
+        "rolled_back": (state.get("verify") or {}).get("rolled_back")
+        if isinstance(state.get("verify"), dict)
+        else None,
         "report_path": state.get("report_path"),
         "degraded": bool(state.get("degraded")),
         "step_count": state.get("step_count", 0),
