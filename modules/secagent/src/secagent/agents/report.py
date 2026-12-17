@@ -13,6 +13,18 @@ CACHE_RESCAN_SENTENCE = (
     "or compile OpenSSL."
 )
 
+ROLLBACK_TESTS_FAILED = (
+    "The change was rolled back because tests failed. "
+    "The original versions are restored and the vulnerabilities listed above are still present. "
+    "No branch needs merging."
+)
+
+ROLLBACK_CVES_REMAINED = (
+    "The change was rolled back because CVEs remained. "
+    "The original versions are restored and the vulnerabilities listed above are still present. "
+    "No branch needs merging."
+)
+
 
 def _add_cve(cves: set[str], value: Any) -> None:
     if isinstance(value, str) and value:
@@ -56,6 +68,16 @@ def _cves_and_versions_in_state(state: dict[str, Any]) -> tuple[set[str], set[st
     return cves, versions
 
 
+def _cve_ids(items: Any, allowed_cves: set[str]) -> list[str]:
+    found: list[str] = []
+    for item in items or []:
+        cve = item.get("cve") if isinstance(item, dict) else str(item)
+        cve = str(cve or "")
+        if cve in allowed_cves and cve not in found:
+            found.append(cve)
+    return found
+
+
 def _safe_filename(value: Any) -> str | None:
     text = str(value or "")
     if not text or text != Path(text).name or text == "good-versions.json":
@@ -95,18 +117,29 @@ def _remediation_lines(
         if before not in allowed_versions or after not in allowed_versions:
             continue
         lines.append(f"- `{action.get('package')}`: `{before}` -> `{after}`")
-    remaining: list[str] = []
-    for item in (verify or {}).get("remaining_cves") or []:
-        cve = item.get("cve") if isinstance(item, dict) else str(item)
-        if cve in allowed_cves and cve not in remaining:
-            remaining.append(str(cve))
-    if remaining:
-        lines.append("- remaining CVEs: " + ", ".join(remaining))
+    rolled = bool(verify and verify.get("rolled_back"))
+    if rolled:
+        still = _cve_ids((state.get("vulnerabilities") or {}).get("findings"), allowed_cves)
+        if not still:
+            still = _cve_ids((verify or {}).get("remaining_cves"), allowed_cves)
+        if still:
+            lines.append("- remaining CVEs: " + ", ".join(still))
+        lines.append("- rolled back: true")
+        if (verify or {}).get("tests_passed") is False:
+            lines.append(ROLLBACK_TESTS_FAILED)
+        else:
+            lines.append(ROLLBACK_CVES_REMAINED)
     else:
-        lines.append("- remaining CVEs: none")
-    rolled = bool((verify or {}).get("rolled_back"))
-    lines.append(f"- rolled back: {str(rolled).lower()}")
-    lines.append("- a human must review and merge")
+        remaining = _cve_ids((verify or {}).get("remaining_cves"), allowed_cves) if verify else []
+        success = bool(verify) and verify.get("tests_passed") is True and not remaining
+        if success:
+            lines.append("- remaining CVEs: none")
+            lines.append("- rolled back: false")
+            lines.append("- a human must review and merge")
+        elif verify:
+            if remaining:
+                lines.append("- remaining CVEs: " + ", ".join(remaining))
+            lines.append("- rolled back: false")
     if verify and verify.get("verification"):
         lines.append(f"- verification: `{verify.get('verification')}`")
     lines.append("")

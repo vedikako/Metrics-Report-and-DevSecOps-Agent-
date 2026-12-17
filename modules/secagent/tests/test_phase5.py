@@ -25,7 +25,7 @@ from secagent.state import new_state
 from secagent.tools.manifests import inventory_repo
 from secagent.tools.project_test import load_test_argv
 from secagent.tools.versions import allowed_versions, versions_for
-from secagent.tools.vuln_cache import scan_components
+from secagent.tools.vuln_cache import lookup_cache, scan_components
 
 FIX_ORDER = ["sbom", "vuln", "license", "remediate", "upgrade", "verify", "report"]
 ALT_ORDER = ["sbom", "vuln", "remediate", "upgrade", "verify", "license", "report"]
@@ -87,7 +87,7 @@ def _assert_original_pins(repo: Path) -> None:
     pins = _pins(repo)
     assert pins["requests"] == "2.19.1"
     assert pins["lodash"] == "4.17.15"
-    assert pins["openssl"] == "1.0.2k"
+    assert pins["openssl"] == "1.0.1f"
 
 
 def _forbid_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -95,6 +95,32 @@ def _forbid_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("auto mode must not prompt")
 
     monkeypatch.setattr("builtins.input", _no_input)
+
+
+def test_openssl_cache_matches_sample_pin(repo_root: Path, sample_dir: Path) -> None:
+    cache_dir = repo_root / "modules" / "secagent" / "data" / "vuln-cache"
+    cache = json.loads((cache_dir / "openssl-1.0.1f.json").read_text(encoding="utf-8"))
+    pin = (sample_dir / "openssl.version").read_text(encoding="utf-8").strip()
+    good = json.loads((sample_dir / "good-versions.json").read_text(encoding="utf-8"))
+    assert pin == "1.0.1f"
+    assert cache["version"] == pin
+    assert cache["source"] == "osv"
+    assert cache["retrieval_date"]
+    assert cache["findings"]
+    assert good["openssl"] == "1.1.1w"
+    assert good["openssl"] != pin
+    assert not (cache_dir / f"openssl-{good['openssl']}.json").exists()
+    assert not (cache_dir / "openssl-1.0.2k.json").exists()
+    vulnerable = lookup_cache(
+        [{"name": "openssl", "version": pin, "ecosystem": "OpenSSL"}],
+        cache_dir,
+    )
+    fixed = lookup_cache(
+        [{"name": "openssl", "version": good["openssl"], "ecosystem": "OpenSSL"}],
+        cache_dir,
+    )
+    assert {item["cve"] for item in vulnerable} == {item["cve"] for item in cache["findings"]}
+    assert fixed == []
 
 
 def test_phase5_agents_registered() -> None:
@@ -288,10 +314,12 @@ def test_happy_path_bumps_pins(
     assert "`requirements.txt`" in report
     assert "2.19.1" in report and "2.32.4" in report
     assert "4.17.15" in report and "4.17.21" in report
-    assert "1.0.2k" in report and "1.1.1w" in report
+    assert "1.0.1f" in report and "1.1.1w" in report
     assert "remaining CVEs: none" in report
     assert "rolled back: false" in report
     assert "a human must review and merge" in report
+    assert "The change was rolled back because" not in report
+    assert "No branch needs merging." not in report
     assert "cache-rescan" in report
     assert "9.9.9" not in report
     for cve in CVE_RE.findall(report):
@@ -359,7 +387,21 @@ def test_failing_tests_roll_back(
     report = Path(final["report_path"]).read_text(encoding="utf-8")
     assert report.startswith(CACHE_RESCAN_SENTENCE)
     assert "rolled back: true" in report
-    assert "a human must review and merge" in report
+    rollback = (
+        "The change was rolled back because tests failed. "
+        "The original versions are restored and the vulnerabilities listed above are still present. "
+        "No branch needs merging."
+    )
+    assert rollback in report
+    assert "remaining CVEs: none" not in report
+    assert "a human must review and merge" not in report
+    remaining_line = next(
+        line for line in report.splitlines() if line.startswith("- remaining CVEs:")
+    )
+    original = [f["cve"] for f in final["vulnerabilities"]["findings"]]
+    assert original
+    for cve in original:
+        assert cve in remaining_line
 
 
 def test_upgrade_refused_without_plan(

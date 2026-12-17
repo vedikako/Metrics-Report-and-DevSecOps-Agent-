@@ -74,3 +74,19 @@ def test_prepare_replaces_readonly_workdir(sample_dir: Path, repo_root: Path) ->
     finally:
         if parent.exists():
             remove_tree_inside_runs(parent, repo_root)
+
+
+def test_remove_tree_refuses_outside_runs(tmp_path: Path, repo_root: Path) -> None:
+    outside = tmp_path / "not-runs"
+    outside.mkdir()
+    locked = outside / "locked.txt"
+    locked.write_text("keep", encoding="utf-8")
+    os.chmod(locked, stat.S_IREAD)
+    try:
+        with pytest.raises(PermissionError, match="runs"):
+            remove_tree_inside_runs(outside, repo_root)
+        assert locked.is_file()
+        assert locked.read_text(encoding="utf-8") == "keep"
+    finally:
+        if locked.exists():
+            os.chmod(locked, stat.S_IWRITE)

@@ -1,0 +1,520 @@
+{
+  "retrieval_date": "2026-12-17",
+  "package": "openssl",
+  "ecosystem": "OpenSSL",
+  "version": "1.0.1f",
+  "source": "osv",
+  "osv_query": {
+    "package": {
+      "name": "https://github.com/openssl/openssl.git",
+      "ecosystem": "GIT"
+    },
+    "version": "1.0.1f"
+  },
+  "findings": [
+    {
+      "cve": "CVE-2016-0702",
+      "osv_id": "CVE-2016-0702",
+      "cvss": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The MOD_EXP_CTIME_COPY_FROM_PREBUF function in crypto/bn/bn_exp.c in OpenSSL 1.0.1 before 1.0.1s and 1.0.2 before 1.0.2g does not properly consider cache-bank access times during modular exponentiation, which makes it easier for local users to discover RSA keys by running a crafted application on the same Intel Sandy Bridge CPU core as a victim and leveraging cache-bank conflicts, aka a \"CacheBleed\" attack.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0703",
+      "osv_id": "CVE-2016-0703",
+      "cvss": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The get_client_master_key function in s2_srvr.c in the SSLv2 implementation in OpenSSL before 0.9.8zf, 1.0.0 before 1.0.0r, 1.0.1 before 1.0.1m, and 1.0.2 before 1.0.2a accepts a nonzero CLIENT-MASTER-KEY CLEAR-KEY-LENGTH value for an arbitrary cipher, which allows man-in-the-middle attackers to determine the MASTER-KEY value and decrypt TLS ciphertext data by leveraging a Bleichenbacher RSA padding oracle, a related issue to CVE-2016-0800.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0704",
+      "osv_id": "CVE-2016-0704",
+      "cvss": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "An oracle protection mechanism in the get_client_master_key function in s2_srvr.c in the SSLv2 implementation in OpenSSL before 0.9.8zf, 1.0.0 before 1.0.0r, 1.0.1 before 1.0.1m, and 1.0.2 before 1.0.2a overwrites incorrect MASTER-KEY bytes during use of export cipher suites, which makes it easier for remote attackers to decrypt TLS ciphertext data by leveraging a Bleichenbacher RSA padding oracle, a related issue to CVE-2016-0800.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0705",
+      "osv_id": "CVE-2016-0705",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Double free vulnerability in the dsa_priv_decode function in crypto/dsa/dsa_ameth.c in OpenSSL 1.0.1 before 1.0.1s and 1.0.2 before 1.0.2g allows remote attackers to cause a denial of service (memory corruption) or possibly have unspecified other impact via a malformed DSA private key.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0797",
+      "osv_id": "CVE-2016-0797",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Multiple integer overflows in OpenSSL 1.0.1 before 1.0.1s and 1.0.2 before 1.0.2g allow remote attackers to cause a denial of service (heap memory corruption or NULL pointer dereference) or possibly have unspecified other impact via a long digit string that is mishandled by the (1) BN_dec2bn or (2) BN_hex2bn function, related to crypto/bn/bn.h and crypto/bn/bn_print.c.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0798",
+      "osv_id": "CVE-2016-0798",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Memory leak in the SRP_VBASE_get_by_user implementation in OpenSSL 1.0.1 before 1.0.1s and 1.0.2 before 1.0.2g allows remote attackers to cause a denial of service (memory consumption) by providing an invalid username in a connection attempt, related to apps/s_server.c and crypto/srp/srp_vfy.c.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0799",
+      "osv_id": "CVE-2016-0799",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The fmtstr function in crypto/bio/b_print.c in OpenSSL 1.0.1 before 1.0.1s and 1.0.2 before 1.0.2g improperly calculates string lengths, which allows remote attackers to cause a denial of service (overflow and out-of-bounds read) or possibly have unspecified other impact via a long string, as demonstrated by a large amount of ASN.1 data, a different vulnerability than CVE-2016-2842.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-0800",
+      "osv_id": "CVE-2016-0800",
+      "cvss": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The SSLv2 protocol, as used in OpenSSL before 1.0.1s and 1.0.2 before 1.0.2g and other products, requires a server to send a ServerVerify message before establishing that a client possesses certain plaintext RSA data, which makes it easier for remote attackers to decrypt TLS ciphertext data by leveraging a Bleichenbacher RSA padding oracle, aka a \"DROWN\" attack.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2105",
+      "osv_id": "CVE-2016-2105",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Integer overflow in the EVP_EncodeUpdate function in crypto/evp/encode.c in OpenSSL before 1.0.1t and 1.0.2 before 1.0.2h allows remote attackers to cause a denial of service (heap memory corruption) via a large amount of binary data.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2106",
+      "osv_id": "CVE-2016-2106",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Integer overflow in the EVP_EncryptUpdate function in crypto/evp/evp_enc.c in OpenSSL before 1.0.1t and 1.0.2 before 1.0.2h allows remote attackers to cause a denial of service (heap memory corruption) via a large amount of data.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "0"
+          },
+          {
+            "last_affected": "1.0.1s"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2107",
+      "osv_id": "CVE-2016-2107",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The AES-NI implementation in OpenSSL before 1.0.1t and 1.0.2 before 1.0.2h does not consider memory allocation during a certain padding check, which allows remote attackers to obtain sensitive cleartext information via a padding-oracle attack against an AES CBC session. NOTE: this vulnerability exists because of an incorrect fix for CVE-2013-0169.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "0"
+          },
+          {
+            "last_affected": "1.0.1s"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2108",
+      "osv_id": "CVE-2016-2108",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The ASN.1 implementation in OpenSSL before 1.0.1o and 1.0.2 before 1.0.2c allows remote attackers to execute arbitrary code or cause a denial of service (buffer underflow and memory corruption) via an ANY field in crafted serialized data, aka the \"negative zero\" issue.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "0"
+          },
+          {
+            "last_affected": "1.0.1n"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2109",
+      "osv_id": "CVE-2016-2109",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The asn1_d2i_read_bio function in crypto/asn1/a_d2i_fp.c in the ASN.1 BIO implementation in OpenSSL before 1.0.1t and 1.0.2 before 1.0.2h allows remote attackers to cause a denial of service (memory consumption) via a short invalid encoding.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "0"
+          },
+          {
+            "last_affected": "1.0.1s"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2176",
+      "osv_id": "CVE-2016-2176",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The X509_NAME_oneline function in crypto/x509/x509_obj.c in OpenSSL before 1.0.1t and 1.0.2 before 1.0.2h allows remote attackers to obtain sensitive information from process stack memory or cause a denial of service (buffer over-read) via crafted EBCDIC ASN.1 data.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "0"
+          },
+          {
+            "last_affected": "1.0.1s"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2177",
+      "osv_id": "CVE-2016-2177",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "OpenSSL through 1.0.2h incorrectly uses pointer arithmetic for heap-buffer boundary checks, which might allow remote attackers to cause a denial of service (integer overflow and application crash) or possibly have unspecified other impact by leveraging unexpected malloc behavior, related to s3_srvr.c, ssl_sess.c, and t1_lib.c.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2178",
+      "osv_id": "CVE-2016-2178",
+      "cvss": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The dsa_sign_setup function in crypto/dsa/dsa_ossl.c in OpenSSL through 1.0.2h does not properly ensure the use of constant-time operations, which makes it easier for local users to discover a DSA private key via a timing side-channel attack.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2179",
+      "osv_id": "CVE-2016-2179",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The DTLS implementation in OpenSSL before 1.1.0 does not properly restrict the lifetime of queue entries associated with unused out-of-order messages, which allows remote attackers to cause a denial of service (memory consumption) by maintaining many crafted DTLS sessions simultaneously, related to d1_lib.c, statem_dtls.c, statem_lib.c, and statem_srvr.c.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2180",
+      "osv_id": "CVE-2016-2180",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The TS_OBJ_print_bio function in crypto/ts/ts_lib.c in the X.509 Public Key Infrastructure Time-Stamp Protocol (TSP) implementation in OpenSSL through 1.0.2h allows remote attackers to cause a denial of service (out-of-bounds read and application crash) via a crafted time-stamp file that is mishandled by the \"openssl ts\" command.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2181",
+      "osv_id": "CVE-2016-2181",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The Anti-Replay feature in the DTLS implementation in OpenSSL before 1.1.0 mishandles early use of a new epoch number in conjunction with a large sequence number, which allows remote attackers to cause a denial of service (false-positive packet drops) via spoofed DTLS records, related to rec_layer_d1.c and ssl3_record.c.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2182",
+      "osv_id": "CVE-2016-2182",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The BN_bn2dec function in crypto/bn/bn_print.c in OpenSSL before 1.1.0 does not properly validate division results, which allows remote attackers to cause a denial of service (out-of-bounds write and application crash) or possibly have unspecified other impact via unknown vectors.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2183",
+      "osv_id": "CVE-2016-2183",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The DES and Triple DES ciphers, as used in the TLS, SSH, and IPSec protocols and other protocols and products, have a birthday bound of approximately four billion blocks, which makes it easier for remote attackers to obtain cleartext data via a birthday attack against a long-duration encrypted session, as demonstrated by an HTTPS session using Triple DES in CBC mode, aka a \"Sweet32\" attack.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-2842",
+      "osv_id": "CVE-2016-2842",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The doapr_outch function in crypto/bio/b_print.c in OpenSSL 1.0.1 before 1.0.1s and 1.0.2 before 1.0.2g does not verify that a certain memory allocation succeeds, which allows remote attackers to cause a denial of service (out-of-bounds write or memory consumption) or possibly have unspecified other impact via a long string, as demonstrated by a large amount of ASN.1 data, a different vulnerability than CVE-2016-0799.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-6302",
+      "osv_id": "CVE-2016-6302",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The tls_decrypt_ticket function in ssl/t1_lib.c in OpenSSL before 1.1.0 does not consider the HMAC size during validation of the ticket length, which allows remote attackers to cause a denial of service via a ticket that is too short.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-6303",
+      "osv_id": "CVE-2016-6303",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Integer overflow in the MDC2_Update function in crypto/mdc2/mdc2dgst.c in OpenSSL before 1.1.0 allows remote attackers to cause a denial of service (out-of-bounds write and application crash) or possibly have unspecified other impact via unknown vectors.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-6304",
+      "osv_id": "CVE-2016-6304",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "Multiple memory leaks in t1_lib.c in OpenSSL before 1.0.1u, 1.0.2 before 1.0.2i, and 1.1.0 before 1.1.0a allow remote attackers to cause a denial of service (memory consumption) via large OCSP Status Request extensions.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-6306",
+      "osv_id": "CVE-2016-6306",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "The certificate parser in OpenSSL before 1.0.1u and 1.0.2 before 1.0.2i might allow remote attackers to cause a denial of service (out-of-bounds read) via crafted certificate operations, related to s3_clnt.c and s3_srvr.c.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2016-7056",
+      "osv_id": "CVE-2016-7056",
+      "cvss": "CVSS:3.0/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "A timing attack flaw was found in OpenSSL 1.0.1u and before that could allow a malicious user with local access to recover ECDSA P-256 private keys.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "0"
+          },
+          {
+            "last_affected": "1.0.1u"
+          }
+        ]
+      ]
+    },
+    {
+      "cve": "CVE-2017-3735",
+      "osv_id": "CVE-2017-3735",
+      "cvss": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "severity": null,
+      "fixed_versions": [],
+      "summary": "While parsing an IPAddressFamily extension in an X.509 certificate, it is possible to do a one-byte overread. This would result in an incorrect text display of the certificate. This bug has been present since 2006 and is present in all versions of OpenSSL before 1.0.2m and 1.1.0g.",
+      "affected_ranges": [
+        [
+          {
+            "introduced": "1.0.1f"
+          },
+          {
+            "last_affected": "1.0.1f"
+          }
+        ]
+      ]
+    }
+  ]
+}

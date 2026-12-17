@@ -1,23 +1,29 @@
 # Metrics Report and DevSecOps Agent
 
-Portable C11 monorepo for system metrics reporting and a DevSecOps agent. Shared code lives in `shared/`. Phase 0 provides the CMake skeleton, config loader, JSONL logger, and LLM client.
+Two independent tools in one repository.
 
-Copy `config/llm.json.example` to `config/llm.json` before a live model run. `config/llm.json` is gitignored. Environment variables `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` override the file. The default provider talks to an OpenAI-compatible endpoint (Ollama at `http://127.0.0.1:11434/v1`, model `qwen2.5:7b-instruct`). Tests use the in-process `mock` provider and do not open network connections.
+**metricsctl** is a C11 program. It records CPU, memory, disk, and network counters, runs deterministic anomaly detectors, and writes a Markdown report plus a self-contained HTML page with SVG charts. Detector evidence stays in the report beside the explanation.
 
-## Build
+**secagent** is a Python 3.11+ package. It reads dependency manifests, looks up a local vulnerability cache, flags denied licenses, and can bump those pins on a sandbox git branch. A LangGraph router picks the next registered agent. Secagent does not link the C library. The two tools share `config/llm.json` and the prompt files under `shared/prompts/` when you point them at a model. Tests and the demos below use an in-process mock and do not call a model or the network.
 
-The project directory may sit under OneDrive. If file locking slows or breaks the build, put the CMake build directory outside the synced folder, for example `C:\build\incedo` on Windows or `$HOME/build/incedo` on Linux.
+`config/llm.json` and API keys must never be committed. The file is gitignored. Put keys in the environment, not in the repository.
 
-### Windows: MSYS2
+Which Windows counters work without an administrator token is recorded in [docs/windows-counter-notes.md](docs/windows-counter-notes.md).
+
+## Build and run
+
+The project directory may sit under OneDrive. If file locking slows the build, put the CMake build directory outside the synced folder, for example `C:\build\incedo` on Windows or `$HOME/build/incedo` on Linux.
+
+### Windows: MSYS2 UCRT64
 
 1. Install [MSYS2](https://www.msys2.org/) and open the **UCRT64** shell.
-2. Install the toolchain and libcurl:
+2. Install the compiler, CMake, Ninja, and curl:
 
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-curl mingw-w64-ucrt-x86_64-pkgconf
 ```
 
-3. Configure, build, and test. Keep `C:\msys64\ucrt64\bin` on `PATH` when running the binaries so `libcurl-4.dll` can be loaded.
+3. Configure, build, and test. Keep `C:\msys64\ucrt64\bin` on `PATH` when you run the binaries so `libcurl-4.dll` loads.
 
 ```bash
 cmake -S . -B /c/build/incedo -G Ninja
@@ -34,17 +40,15 @@ cmake --build C:\build\incedo
 ctest --test-dir C:\build\incedo --output-on-failure
 ```
 
-### Windows: Visual Studio and vcpkg
-
-1. Install Visual Studio with the Desktop development with C++ workload, plus CMake.
-2. Bootstrap [vcpkg](https://github.com/microsoft/vcpkg) and set `VCPKG_ROOT`.
-3. From a Developer PowerShell, configure with the vcpkg toolchain. The manifest in `vcpkg.json` installs `curl`.
+Visual Studio with the C++ workload and vcpkg is the other Windows path. Set `VCPKG_ROOT`, then from a Developer PowerShell:
 
 ```powershell
 cmake -S . -B C:\build\incedo -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
 cmake --build C:\build\incedo --config Release
 ctest --test-dir C:\build\incedo -C Release --output-on-failure
 ```
+
+`vcpkg.json` installs curl. cJSON is vendored under `third_party/cJSON`.
 
 ### Linux
 
@@ -56,52 +60,165 @@ cmake --build "$HOME/build/incedo"
 ctest --test-dir "$HOME/build/incedo" --output-on-failure
 ```
 
-A system package or vcpkg both satisfy libcurl. cJSON is vendored under `third_party/cJSON`.
+### Secagent (Python 3.11+)
 
-## Secagent (Python 3.11+)
-
-Phase 4 scan slice lives in `modules/secagent`. Create a local venv (gitignored) and install the package editable with pytest:
+From the repository root:
 
 ```powershell
-cd modules\secagent
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+python -m venv modules\secagent\.venv
+.\modules\secagent\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -e ".[dev]"
-$env:SECAGENT_LLM = "mock"
-pytest -q
-secagent agents
+pip install -e "modules/secagent[dev]"
 ```
 
-Prepare a sandbox copy of `samples/vulnerable-app`, then run with the mock router script:
+```bash
+python3.11 -m venv modules/secagent/.venv
+source modules/secagent/.venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e "modules/secagent[dev]"
+```
+
+The `[dev]` extra installs pytest. Run the tests with the mock provider. They do not open a network connection.
 
 ```powershell
 $env:SECAGENT_LLM = "mock"
-$env:SECAGENT_MOCK_SCRIPT = "$PWD\tests\fixtures\route_order_sbom_vuln_license.jsonl"
-secagent prepare --sample ..\..\samples\vulnerable-app --out ..\..\runs\demo\workdir
-secagent run --repo ..\..\runs\demo\workdir --mode auto --run-dir ..\..\runs\demo
+pytest
 ```
 
-Do not point `--repo` at this monorepo or a dirty tree; the CLI refuses those. Details: `modules/secagent/README.md`.
+Run that from `modules/secagent`, or pass `modules/secagent/tests` from the repository root.
 
-## Replay demo
+## Demos
 
-Run from the repository root so `config/metrics.json` and `shared/prompts/explain.txt` resolve. `LLM_PROVIDER=mock` keeps the explainer on the in-process fixture.
+Run these from the repository root with the secagent venv active. The metrics binary is the one you built above. `LLM_PROVIDER=mock` and `SECAGENT_LLM=mock` keep both tools on fixtures. Do not pass the monorepo root or `samples/vulnerable-app` as `--repo`. `run --prepare` copies the sample into `runs/<id>/workdir` and is the only tree secagent will branch.
 
-Windows:
+### metricsctl replay
 
 ```powershell
 $env:LLM_PROVIDER = "mock"
 C:\build\incedo\metricsctl.exe replay --csv modules\metrics\data\demo.csv --out sessions\replay-demo
 ```
 
-Linux:
-
 ```bash
 export LLM_PROVIDER=mock
 "$HOME/build/incedo/metricsctl" replay --csv modules/metrics/data/demo.csv --out sessions/replay-demo
 ```
 
-`sessions/replay-demo/report.html` shows exactly three anomalies: one `net_rx_bps` spike, one error burst, and one process-scope memory leak. Each block places the detector evidence beside the explanation. The directory also holds `samples.csv`, `meta.json` (`source` is `replay`, `input_file` is `demo.csv`), `anomalies.json`, `summary.json`, and `report.md`. Isolation Forest was cut; those three detectors produced the rows.
+On Windows the command prints:
 
-`metricsctl replay --csv <file> --map <map.json> --out <dir>` reads an external CSV. `config/replay-map.example.json` names each external header, the internal field, a unit (`bytes`, `bits`, or `count`), and a kind (`gauge`, `rate`, or `cumulative`). Cumulative columns use the same wrap-safe delta as live capture. A missing column stays blank.
+```text
+wrote sessions\replay-demo
+  samples.csv
+  meta.json
+  anomalies.json
+  summary.json
+  report.html
+  report.md
+```
+
+Linux prints `wrote sessions/replay-demo` and the same six names.
+
+`sessions/replay-demo/report.md` has three anomalies, and the same three are in `report.html`:
+
+- **A001** `leak` on process `mem_rss_bytes` (pid 4242). Evidence shows method, score, slope, and rise ratio beside the explanation.
+- **A002** `spike` on system `net_rx_bps`. Evidence shows method, score, z, median, and scale beside the explanation.
+- **A003** `error_burst` on `net_errors_drops`. Evidence shows method, score, window sum, and threshold beside the explanation.
+
+`anomalies.json` has `method` and `score` filled before any explanation text. Isolation Forest is not in this build. Those three detectors produced the rows. `meta.json` records `source` `replay` and `input_file` `demo.csv`.
+
+### secagent agents
+
+```powershell
+secagent agents
+```
+
+```bash
+secagent agents
+```
+
+Expected lines:
+
+```text
+sbom: inventory third-party libraries and versions from dependency manifests
+vuln: look up known CVEs and CVSS for each SBOM component
+license: flag licenses that are problematic for a proprietary product
+remediate: propose manifest upgrades that remove found CVEs, using only fixed versions supplied by tools
+upgrade: apply an approved remediation plan to manifests on a new git branch
+verify: run the project test command and re-scan manifest pins against the vulnerability cache; roll back the branch if tests fail or the cache still reports CVEs
+report: summarize actions, remaining risk, and whether a human must merge
+```
+
+### secagent run --prepare
+
+```powershell
+$env:SECAGENT_LLM = "mock"
+secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_order_fix.jsonl
+```
+
+```bash
+export SECAGENT_LLM=mock
+secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_order_fix.jsonl
+```
+
+The command prints the full path of `runs/<id>/report.md`. That file starts with:
+
+> Verification re-scanned the updated manifest pins against the local vulnerability cache. It did not rebuild the project, install dependencies, or compile OpenSSL.
+
+Inside `runs/<id>/workdir` only, branch `secagent/<id>` exists. The pins move to `samples/vulnerable-app/good-versions.json`: `requests` 2.19.1 to 2.32.4, `lodash` 4.17.15 to 4.17.21, and `openssl.version` 1.0.1f to 1.1.1w. `gnureadline` stays on 8.1.2 and is still a **deny** for GPL-3.0. The report lists only CVE ids that are in `state.json`. The remediation section says `remaining CVEs: none`, `rolled back: false`, and `a human must review and merge`. The monorepo working tree is not the target, and this command does not push or merge.
+
+The mock script is the happy-path order (sbom, vuln, license, remediate, upgrade, verify, report). The vulnerability lookup reads `modules/secagent/data/vuln-cache/` and does not call OSV. OpenSSL entries were retrieved from OSV on 2026-12-17 for upstream ranges that include 1.0.1f. `good-versions.json` points OpenSSL at 1.1.1w, which has no cache file.
+
+A copy whose test command exits 1 rolls the branch back. From the repository root, with the same mock setting:
+
+```powershell
+$env:SECAGENT_LLM = "mock"
+secagent run --prepare tests/fixtures/repo-fail-tests --mode auto --mock-script modules/secagent/tests/fixtures/route_order_fix.jsonl
+```
+
+```bash
+export SECAGENT_LLM=mock
+secagent run --prepare tests/fixtures/repo-fail-tests --mode auto --mock-script modules/secagent/tests/fixtures/route_order_fix.jsonl
+```
+
+The report says the change was rolled back because tests failed, the original versions are restored, the vulnerabilities listed above are still present, and no branch needs merging. It lists those original CVE ids. It does not say `remaining CVEs: none` and it does not say a human must review and merge.
+
+Prompt mode asks before the upgrade edits. Pass `--mode prompt` and answer `y` or `n`. `n` leaves the tree on the initial commit.
+
+The step-by-step presenter script is [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## Models
+
+Demos and tests stay on the mock provider. A live model is a config change.
+
+Copy the example and leave the copy untracked:
+
+```powershell
+Copy-Item config\llm.json.example config\llm.json
+```
+
+```bash
+cp config/llm.json.example config/llm.json
+```
+
+`config/llm.json.example` points at a local Ollama server: provider `openai_compat`, base URL `http://127.0.0.1:11434/v1`, model `qwen2.5:7b-instruct`. Start Ollama with that model, then unset `SECAGENT_LLM` and `LLM_PROVIDER`, or set both to `openai_compat`, so the tools stop using the mock. If `qwen2.5:7b-instruct` is too heavy, set `model` to `qwen2.5:3b-instruct` in the same file.
+
+A cloud OpenAI-compatible API uses the same client. In `config/llm.json`, set `base_url` and `model` to that API. Put the key in the environment as `LLM_API_KEY`, not in a committed file. `LLM_BASE_URL` and `LLM_MODEL` override the file the same way. `config/llm.json` and API keys must never be committed.
+
+## Limits
+
+Secagent reads dependency manifests only: `requirements.txt`, `package.json`, `openssl.version`, and `pom.xml`. `good-versions.json` is read-only. The upgrade agent changes version pins and nothing else. Verification re-scans those pins against the local vulnerability cache. It does not install packages, rebuild the project, or compile OpenSSL. The run commits on a sandbox branch inside the prepared copy. It does not push or merge. A human reviews that branch.
+
+## Tests
+
+```powershell
+ctest --test-dir C:\build\incedo --output-on-failure
+$env:SECAGENT_LLM = "mock"
+pytest modules\secagent\tests
+```
+
+```bash
+ctest --test-dir "$HOME/build/incedo" --output-on-failure
+export SECAGENT_LLM=mock
+pytest modules/secagent/tests
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same CTest suite and pytest on Ubuntu with `SECAGENT_LLM=mock`, then the replay demo and the prepared-sample demo. It does not call OSV or a live model, and it does not run secagent against the monorepo checkout.

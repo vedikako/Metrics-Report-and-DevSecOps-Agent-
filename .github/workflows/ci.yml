@@ -1,0 +1,72 @@
+name: ci
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  metrics:
+    name: metrics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cmake, ninja, and libcurl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libcurl4-openssl-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja
+
+      - name: Build metricsctl and C tests
+        run: cmake --build build --target metricsctl test_llm_retry test_csv_roundtrip test_rate_wrap test_proc_parse test_meta_units test_anomaly test_replay_map test_replay_golden
+
+      - name: CTest
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Replay demo
+        env:
+          LLM_PROVIDER: mock
+        run: ./build/metricsctl replay --csv modules/metrics/data/demo.csv --out sessions/replay-demo
+
+      - name: Upload replay reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: metrics-replay-report
+          path: |
+            sessions/replay-demo/report.md
+            sessions/replay-demo/report.html
+          if-no-files-found: error
+
+  secagent:
+    name: secagent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install secagent
+        run: pip install -e "modules/secagent[dev]"
+
+      - name: Pytest
+        working-directory: modules/secagent
+        env:
+          SECAGENT_LLM: mock
+        run: pytest
+
+      - name: Happy-path demo
+        env:
+          SECAGENT_LLM: mock
+        run: secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_order_fix.jsonl
+
+      - name: Upload secagent report
+        uses: actions/upload-artifact@v4
+        with:
+          name: secagent-report
+          path: runs/**/report.md
+          if-no-files-found: error

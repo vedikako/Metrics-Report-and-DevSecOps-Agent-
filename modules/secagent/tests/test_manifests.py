@@ -43,10 +43,10 @@ def test_parse_package_json(tmp_path: Path) -> None:
 
 def test_parse_openssl_version(tmp_path: Path) -> None:
     p = tmp_path / "openssl.version"
-    p.write_text("1.0.2k\n", encoding="utf-8")
+    p.write_text("1.0.1f\n", encoding="utf-8")
     comps = parse_openssl_version(p)
     assert comps[0]["name"] == "openssl"
-    assert comps[0]["version"] == "1.0.2k"
+    assert comps[0]["version"] == "1.0.1f"
 
 
 def test_inventory_sample(sample_dir: Path) -> None:
