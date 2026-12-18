@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Metrics and secagent{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body data-page="{{ active }}">
+<header class="top">
+  <span class="brand">Metrics and secagent</span>
+  <nav>
+    <a href="/metrics" class="{{ 'on' if active == 'metrics' }}">Metrics</a>
+    <a href="/secagent" class="{{ 'on' if active == 'secagent' }}">Secagent</a>
+    <a href="/how-it-works" class="{{ 'on' if active == 'explained' }}">How it works</a>
+  </nav>
+</header>
+<div class="limits" role="note">
+  <strong>Limits.</strong>
+  Secagent reads dependency manifests only. Fixes are version bumps only.
+  Verification is a re-scan of the pins against the local vulnerability cache, not a rebuild or install.
+  Explanations from the mock provider are labelled "mock provider, not an LLM".
+</div>
+<div class="layout">
+  <main>{% block main %}{% endblock %}</main>
+  <aside class="status">
+    <h2>Status</h2>
+    <dl>
+      <dt>Provider</dt><dd id="st-provider">…</dd>
+      <dt>Model</dt><dd id="st-model">…</dd>
+      <dt>Endpoint answers</dt><dd id="st-endpoint">…</dd>
+      <dt>metricsctl</dt><dd id="st-metricsctl">…</dd>
+    </dl>
+    <p class="hint" id="st-note"></p>
+    <button type="button" id="llm-test">Test LLM</button>
+    <p id="llm-test-out" class="hint"></p>
+  </aside>
+</div>
+</body>
+</html>

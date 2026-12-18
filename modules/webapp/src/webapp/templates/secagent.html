@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Secagent · Metrics and secagent{% endblock %}
+{% block main %}
+<h1>Secagent</h1>
+
+<section class="card">
+  <h2>Run</h2>
+  <form id="sa-form" class="row">
+    <label>Project
+      <select name="sample">
+        {% for k in samples %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Mode
+      <select name="mode">
+        <option value="auto">auto</option>
+        <option value="prompt">prompt (approve before edits)</option>
+      </select>
+    </label>
+    <label>Router
+      <select name="router">
+        {% for k in mock_scripts %}<option value="{{ k }}">mock script: {{ k }}.jsonl</option>{% endfor %}
+        <option value="llm">configured LLM</option>
+      </select>
+    </label>
+    <button type="submit" class="primary">Run</button>
+  </form>
+  <p class="hint">Secagent copies the project into runs/&lt;id&gt;/workdir and works only on that copy.</p>
+  <p id="sa-msg" class="msg" aria-live="polite"></p>
+</section>
+
+<section class="card">
+  <h2>Past runs</h2>
+  <table class="list">
+    <thead><tr><th>Run</th><th>Project</th><th>Mode</th><th>Router</th></tr></thead>
+    <tbody id="runs"></tbody>
+  </table>
+</section>
+
+<section class="card" id="run-view" hidden>
+  <h2>Run <span id="rv-id"></span> <span id="rv-state" class="pill"></span></h2>
+  <div id="rv-banners"></div>
+  <div id="rv-approval" class="approval" hidden>
+    <p><strong>Approval needed.</strong> Apply these edits on a sandbox branch?</p>
+    <ul id="rv-plan"></ul>
+    <button type="button" id="rv-approve" class="primary">Approve</button>
+    <button type="button" id="rv-reject">Reject</button>
+  </div>
+  <h3>Timeline</h3>
+  <ol id="rv-timeline" class="timeline"></ol>
+  <h3>Branch diff <span id="rv-branch" class="hint"></span></h3>
+  <pre id="rv-diff" class="diff">(no diff yet)</pre>
+  <h3>Report</h3>
+  <div id="rv-report" class="md">(no report yet)</div>
+  <details><summary>Process output</summary><pre id="rv-out" class="console"></pre></details>
+</section>
+
+<section class="card">
+  <h2>Registered agents</h2>
+  <ul id="agents" class="agents"><li class="hint">loading…</li></ul>
+</section>
+{% endblock %}
