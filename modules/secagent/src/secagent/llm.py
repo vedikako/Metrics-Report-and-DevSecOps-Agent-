@@ -98,6 +98,8 @@ class LlmClient:
         self.config = config or load_llm_config(self.repo_root)
         self._mock_index = 0
         self._mock_lines: list[str] | None = None
+        # Scripted replies for prompts other than the router, keyed by prompt name.
+        self._mock_replies: dict[str, str] = {}
         script = self.config.get("mock_script")
         if script:
             self._load_script(Path(script))
@@ -109,9 +111,20 @@ class LlmClient:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
+            try:
+                data = json.loads(line)
+            except json.JSONDecodeError:
+                data = None  # kept as is, to script a malformed router reply
+            if isinstance(data, dict) and "prompt" in data and "reply" in data:
+                self._mock_replies[str(data["prompt"])] = json.dumps(data["reply"])
+                continue
             lines.append(line)
         self._mock_lines = lines
         self._mock_index = 0
+
+    def can_answer(self, prompt: str) -> bool:
+        """False when a router script is loaded and has no reply for this prompt."""
+        return self._mock_lines is None or prompt in self._mock_replies
 
     def set_mock_script(self, path: Path) -> None:
         self.config["provider"] = "mock"
@@ -189,6 +202,8 @@ class LlmClient:
         return self._http_complete(system, user)
 
     def _mock_complete(self, system: str) -> tuple[str | None, str | None]:
+        if _prompt_key(system) in self._mock_replies:
+            return self._mock_replies[_prompt_key(system)], None
         if self._mock_lines is not None:
             if self._mock_index >= len(self._mock_lines):
                 # Default finish when script exhausted

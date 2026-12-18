@@ -35,16 +35,18 @@ secagent is a small team of "agents". Each agent has a name, a one-line descript
 | sbom | lists every library and version found in the dependency files |
 | vuln | looks those versions up in the local vulnerability cache |
 | license | marks each license allow or deny (GPL-3.0 is a deny) |
-| remediate | proposes newer versions, using only versions the tools supply |
+| remediate | proposes the newer versions with the best evidence, using only versions the tools supply |
 | upgrade | edits the version pins on a new git branch |
-| verify | runs the project's test command and re-scans the new pins |
+| verify | runs the project's test command and gives each known problem a verdict with evidence |
 | report | writes `report.md` with what happened and what is left |
 
 Rules that keep it safe:
 
 - It never works on this repository. It first copies a sample project into `runs/<id>/workdir`, makes a fresh git repository there, and works only on that copy.
 - It only changes version numbers in dependency files (`requirements.txt`, `package.json`, `openssl.version`, `pom.xml`). It does not install packages, rebuild anything, or compile OpenSSL.
-- "Fixed" means the new versions no longer appear in the local vulnerability cache. The report starts with a fixed sentence that says exactly that.
+- Every known problem gets a verdict with evidence. **Fixed** means a fixed version is on record and the new version is at or past it. **Still open** means the data shows the new version is affected. **Unknown** means the data does not settle it. Missing data never counts as fixed.
+- It picks the version that the data shows fixes the most, even when the project's own list of good versions suggests a different one, and says why.
+- Text written by a language model is checked against those verdicts. If it claims more than the evidence shows, it is left out and the report says why. These checks look for common wording, so they cannot catch every false claim.
 - If the project's test command fails, verify **rolls back** the branch and the original versions stay in place.
 - It never pushes or merges. A human reviews the branch.
 - If the router fails twice in a row, the run switches to a fixed safe order and is marked **degraded**.

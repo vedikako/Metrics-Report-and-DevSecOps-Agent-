@@ -319,7 +319,7 @@ def test_branch_diff_runs_with_git_env(client, settings, monkeypatch, tmp_path):
         data={"sample": "vulnerable-app", "mode": "auto", "router": "route_order_fix"},
     )
     st = wait_run(client, r.get_json()["run_id"])
-    assert "+requests==2.32.4" in st["diff"]
+    assert "+requests==2.33.0" in st["diff"]
     assert seen, "git diff was not run"
     for env in seen:
         assert "GIT_EXTERNAL_DIFF" not in env

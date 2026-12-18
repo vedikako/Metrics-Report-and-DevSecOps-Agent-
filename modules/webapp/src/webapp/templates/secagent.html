@@ -46,6 +46,24 @@
     <button type="button" id="rv-approve" class="primary">Approve</button>
     <button type="button" id="rv-reject">Reject</button>
   </div>
+  <div id="rv-proof" hidden>
+    <h3>Proof of fixes</h3>
+    <p id="rv-proof-note" class="hint"></p>
+    <table class="list">
+      <thead><tr><th>Package</th><th>Change</th><th>CVEs before</th><th>Proven fixed</th><th>Still open</th><th>Unknown</th><th>Breaking change risk</th></tr></thead>
+      <tbody id="rv-proof-packages"></tbody>
+    </table>
+    <details><summary>Evidence for each CVE</summary>
+      <table class="list">
+        <thead><tr><th>CVE</th><th>Package</th><th>Verdict</th><th>Evidence</th></tr></thead>
+        <tbody id="rv-proof-cves"></tbody>
+      </table>
+    </details>
+  </div>
+  <div id="rv-ai" hidden>
+    <h3>AI claims, checked against the evidence</h3>
+    <div id="rv-ai-list"></div>
+  </div>
   <h3>Timeline</h3>
   <ol id="rv-timeline" class="timeline"></ol>
   <h3>Branch diff <span id="rv-branch" class="hint"></span></h3>

@@ -71,7 +71,8 @@ def _approval_error(state: dict[str, Any]) -> str | None:
     for action in actions:
         print(
             f"  {action.get('manifest')}: {action.get('package')} "
-            f"{action.get('from')} -> {action.get('to')}",
+            f"{action.get('from')} -> {action.get('to')} "
+            f"(breaking change risk: {action.get('breaking_risk') or 'unknown'})",
             flush=True,
         )
     print("Apply these edits on a sandbox branch? [y/n]", flush=True)

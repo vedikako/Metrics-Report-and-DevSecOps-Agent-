@@ -13,14 +13,16 @@ from pathlib import Path
 from typing import Any
 
 from secagent.llm import get_current_llm, load_prompt
+from secagent.tools.evidence import breaking_risk
 from secagent.tools.manifests import inventory_repo
 from secagent.tools.versions import (
     allowed_versions,
-    choose_target,
+    choose_upgrade,
     is_version_token,
     load_good_versions,
     versions_for,
 )
+from secagent.tools.vuln_cache import load_cache_records
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,7 @@ def build_actions(
 ) -> list[dict[str, Any]]:
     allowed = allowed_versions(repo)
     good = load_good_versions(repo)
+    records = load_cache_records()
     actions: list[dict[str, Any]] = []
     seen: set[str] = set()
     for comp in components:
@@ -98,7 +101,7 @@ def build_actions(
             matched.append(finding)
         if not matched:
             continue
-        target = choose_target(name, current, allowed, good)
+        target, note = choose_upgrade(name, current, allowed, good, matched, records)
         if not target or target == current or target not in versions_for(allowed, name):
             if target and target not in versions_for(allowed, name):
                 logger.warning(
@@ -113,15 +116,17 @@ def build_actions(
             if cve not in cves:
                 cves.append(cve)
         seen.add(name)
-        actions.append(
-            {
-                "manifest": manifest,
-                "package": name,
-                "from": current,
-                "to": target,
-                "cves": cves,
-            }
-        )
+        action = {
+            "manifest": manifest,
+            "package": name,
+            "from": current,
+            "to": target,
+            "cves": cves,
+            "breaking_risk": breaking_risk(name, current, target),
+        }
+        if note:
+            action["note"] = note
+        actions.append(action)
     actions.sort(key=_sort_key)
     return actions
 
@@ -129,7 +134,7 @@ def build_actions(
 def _phrase_rationale(actions: list[dict[str, Any]]) -> tuple[str, list[Any]]:
     """Ask the model for wording only. Ignore this when a router script is loaded."""
     llm = get_current_llm()
-    if llm is None or getattr(llm, "_mock_lines", None) is not None:
+    if llm is None or not llm.can_answer("remediate"):
         return "", []
     provider = str(llm.config.get("provider") or "").lower()
     if provider not in {"mock", "secagent_mock", "openai_compat", "openai"}:

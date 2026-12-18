@@ -179,6 +179,58 @@ async function loadRuns() {
   }
 }
 
+const VERDICTS = { FIXED: "Proven fixed", STILL_OPEN: "Still open", UNKNOWN: "Unknown" };
+
+function renderProof(r) {
+  const rows = r.verdicts || [];
+  $("rv-proof").hidden = !rows.length;
+  const counts = { FIXED: 0, STILL_OPEN: 0, UNKNOWN: 0 };
+  const packages = new Map();
+  for (const v of rows) {
+    if (!(v.verdict in counts)) continue;
+    counts[v.verdict] += 1;
+    if (!packages.has(v.package)) packages.set(v.package, { from: v.from, to: v.to, FIXED: 0, STILL_OPEN: 0, UNKNOWN: 0 });
+    packages.get(v.package)[v.verdict] += 1;
+  }
+  $("rv-proof-note").textContent =
+    `${rows.length} CVEs before. ${r.rolled_back ? "The proposed change was rolled back, so all are still open. It would have given" : "After the change"}: ` +
+    `${counts.FIXED} proven fixed, ${counts.STILL_OPEN} still open, ${counts.UNKNOWN} unknown. Unknown means not proven fixed.` +
+    ((r.unscanned_versions || []).length ? ` Not checked for newer CVEs: ${r.unscanned_versions.join(", ")}.` : "");
+
+  const body = $("rv-proof-packages"); body.replaceChildren();
+  for (const [name, p] of packages) {
+    const action = (r.plan || []).find((a) => a.package === name) || {};
+    const change = el("td", `${p.from} → ${p.to || "?"}`);
+    if (action.note) change.appendChild(el("div", action.note, "hint"));
+    const tr = document.createElement("tr");
+    tr.append(el("td", name), change, el("td", p.FIXED + p.STILL_OPEN + p.UNKNOWN),
+      el("td", p.FIXED), el("td", p.STILL_OPEN), el("td", p.UNKNOWN), el("td", action.breaking_risk || "unknown"));
+    body.appendChild(tr);
+  }
+  const cves = $("rv-proof-cves"); cves.replaceChildren();
+  for (const v of rows) {
+    const verdict = document.createElement("td");
+    verdict.appendChild(el("span", VERDICTS[v.verdict] || v.verdict, "pill v-" + v.verdict));
+    const tr = document.createElement("tr");
+    tr.append(el("td", v.cve), el("td", v.package), verdict, el("td", v.evidence));
+    cves.appendChild(tr);
+  }
+}
+
+function renderAiReview(r) {
+  const items = r.ai_review || [];
+  $("rv-ai").hidden = !items.length;
+  const box = $("rv-ai-list"); box.replaceChildren();
+  for (const item of items) {
+    banner(box, item.accepted ? `Passed: nothing in the ${item.source} contradicts the evidence.`
+      : `Blocked: the ${item.source} contradicts the evidence, so it was left out of the report.`, item.accepted ? "info" : "err");
+    box.appendChild(el("blockquote", item.text, item.accepted ? "ai" : "ai blocked"));
+    const why = document.createElement("ul");
+    for (const p of item.problems || []) why.appendChild(el("li", "It " + p + "."));
+    if (why.children.length) box.appendChild(why);
+  }
+}
+
 function renderRun(r) {
   $("run-view").hidden = false;
   $("rv-id").textContent = r.run_id;
@@ -187,7 +239,7 @@ function renderRun(r) {
   st.className = "pill " + (r.running ? "run" : "done");
 
   const b = $("rv-banners"); b.replaceChildren();
-  if (r.rolled_back) banner(b, "Rolled back: the project's test command failed, so the branch was reset and the original versions are restored.", "warn");
+  if (r.rolled_back) banner(b, `Rolled back: ${r.tests_passed === false ? "the project's test command failed" : "known CVEs remained"}, so the branch was reset and the original versions are restored.`, "warn");
   if (r.degraded) banner(b, "Degraded: the router failed twice, so the run used the fixed safe order instead of router decisions.", "warn");
   if (r.decision === "rejected") banner(b, "Rejected: no upgrade edits were made.", "info");
   if (r.router && r.router !== "llm") banner(b, `Router decisions came from the mock script ${r.router}.jsonl, not an LLM.`, "info");
@@ -196,7 +248,10 @@ function renderRun(r) {
 
   $("rv-approval").hidden = !r.awaiting_approval;
   const plan = $("rv-plan"); plan.replaceChildren();
-  for (const a of r.plan || []) plan.appendChild(el("li", `${a.manifest}: ${a.package} ${a.from} → ${a.to}`));
+  for (const a of r.plan || []) plan.appendChild(el("li", `${a.manifest}: ${a.package} ${a.from} → ${a.to} (breaking change risk: ${a.breaking_risk || "unknown"})`));
+
+  renderProof(r);
+  renderAiReview(r);
 
   const tl = $("rv-timeline"); tl.replaceChildren();
   for (const h of r.timeline || []) {

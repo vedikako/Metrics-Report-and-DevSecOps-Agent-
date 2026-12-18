@@ -89,6 +89,7 @@ def default_settings(**overrides) -> Settings:
         mock_scripts={
             "route_order_fix": fixtures / "route_order_fix.jsonl",
             "route_order_fix_alt": fixtures / "route_order_fix_alt.jsonl",
+            "route_false_claim": fixtures / "route_false_claim.jsonl",
         },
     )
     if overrides:

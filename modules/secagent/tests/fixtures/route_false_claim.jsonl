@@ -1,0 +1,9 @@
+{"prompt": "report", "reply": {"summary": "All 38 vulnerabilities are fixed, including CVE-2099-0001. OpenSSL is now safe on 3.9.9 and no CVEs remain."}}
+{"action": "call", "agent": "sbom", "reason": "inventory first", "input": {}}
+{"action": "call", "agent": "vuln", "reason": "lookup cves", "input": {}}
+{"action": "call", "agent": "license", "reason": "check licenses", "input": {}}
+{"action": "call", "agent": "remediate", "reason": "plan fixes from tool versions", "input": {}}
+{"action": "call", "agent": "upgrade", "reason": "apply plan on a sandbox branch", "input": {}}
+{"action": "call", "agent": "verify", "reason": "test and cache rescan", "input": {}}
+{"action": "call", "agent": "report", "reason": "write report", "input": {}}
+{"action": "finish", "agent": "", "reason": "done", "input": {}}

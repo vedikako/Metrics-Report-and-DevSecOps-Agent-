@@ -52,17 +52,32 @@ def test_secagent_happy_path(client, settings):
     assert all(t["reason"] for t in st["timeline"])
     assert st["rolled_back"] is False and st["degraded"] is False
     assert st["branch"] == f"secagent/{run_id}"
-    assert "+requests==2.32.4" in st["diff"]
+    assert "+requests==2.33.0" in st["diff"]
     assert "+1.1.1w" in st["diff"]
-    assert '"lodash": "4.17.21"' in st["diff"]
+    assert '"lodash": "4.18.0"' in st["diff"]
     assert st["report_html"].startswith(
         "<p>Verification re-scanned the updated manifest pins against the local vulnerability cache."
     )
-    assert "remaining CVEs: none" in st["report_html"]
+    assert "remaining CVEs: 10 proven fixed, 28 unknown" in st["report_html"]
+    verdicts = [v["verdict"] for v in st["verdicts"]]
+    assert (verdicts.count("FIXED"), verdicts.count("UNKNOWN"), len(verdicts)) == (10, 28, 38)
+    assert all(v["evidence"] for v in st["verdicts"])
+    assert {a["package"]: a["breaking_risk"] for a in st["plan"]}["openssl"] == "likely"
+    assert st["ai_review"] == []
     # The run used only the prepared copy under runs/<id>/workdir.
     assert (settings.runs_dir / run_id / "workdir" / ".git").exists()
     listed = [r["id"] for r in client.get("/api/secagent/runs").get_json()["runs"]]
     assert run_id in listed
+
+
+def test_secagent_blocks_a_false_ai_claim(client):
+    run_id = _start(client, "vulnerable-app", router="route_false_claim")
+    st = wait_run(client, run_id)
+    (item,) = st["ai_review"]
+    assert item["accepted"] is False and item["problems"]
+    assert "All 38 vulnerabilities are fixed" in item["text"]
+    assert "All 38 vulnerabilities are fixed" not in st["report_html"]
+    assert "Blocked" in st["report_html"]
 
 
 def test_secagent_failing_project_rolls_back(client):
@@ -88,7 +103,7 @@ def test_secagent_prompt_mode_approve(client):
     assert seen["asked"]
     assert st["decision"] == "approved"
     assert "upgrade" in [t["agent"] for t in st["timeline"]]
-    assert "+requests==2.32.4" in st["diff"]
+    assert "+requests==2.33.0" in st["diff"]
 
 
 def test_approve_when_not_waiting_is_refused(client):

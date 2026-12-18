@@ -99,10 +99,19 @@ The command prints the full path of `runs/<id>/report.md`. Point at that file.
 
 - The first paragraph is the cache-rescan sentence. Read it aloud: "Verification re-scanned the updated manifest pins against the local vulnerability cache. It did not rebuild the project, install dependencies, or compile OpenSSL."
 - Point at branch `secagent/<id>` inside `runs/<id>/workdir` only. `git -C runs/<id>/workdir status` is clean. The monorepo checkout is not that branch.
-- Point at the remediation lines: `requests` `2.19.1` to `2.32.4`, `lodash` `4.17.15` to `4.17.21`, `openssl` `1.0.1f` to `1.1.1w`.
+- Point at the remediation lines: `requests` `2.19.1` to `2.33.0`, `lodash` `4.17.15` to `4.18.0`, `openssl` `1.0.1f` to `1.1.1w`. The line under each of the first two says why the version in `good-versions.json` was passed over: it leaves a CVE open.
 - Point at `gnureadline` in the license section. It is **deny** for GPL-3.0 even though it has no CVE.
-- Point at `remaining CVEs: none` and `a human must review and merge`. The CVE ids higher in the file are the ones from the original pins, and every id is also in `runs/<id>/state.json`.
+- Point at `remaining CVEs: 10 proven fixed, 28 unknown (not proven fixed)` and `a human must review and merge`. Then point at the proof table: every verdict has its evidence, and the OpenSSL rows say UNKNOWN because no fixed version is recorded. The CVE ids higher in the file are the ones from the original pins, and every id is also in `runs/<id>/state.json`.
 - Say that nothing was pushed or merged.
+
+Now show the tool catching a false AI claim. This script makes the mock model say "All 38 vulnerabilities are fixed" and name a CVE and a version that do not exist.
+
+```powershell
+secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_false_claim.jsonl
+```
+
+- Point at **Blocked** at the end of the report and read the reasons. The false text itself is not in the report.
+- Say plainly that this reply is scripted, so the demo is repeatable. With a live model, its real summary goes through the same check.
 
 OpenSSL `1.0.1f` is the sample pin. The cache file `modules/secagent/data/vuln-cache/openssl-1.0.1f.json` was filled from an OSV lookup on 2026-12-17 and keeps only CVEs whose upstream range includes `1.0.1f`. `good-versions.json` still points OpenSSL at `1.1.1w`, which has no cache file.
 

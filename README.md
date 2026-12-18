@@ -163,9 +163,39 @@ The command prints the full path of `runs/<id>/report.md`. That file starts with
 
 > Verification re-scanned the updated manifest pins against the local vulnerability cache. It did not rebuild the project, install dependencies, or compile OpenSSL.
 
-Inside `runs/<id>/workdir` only, branch `secagent/<id>` exists. The pins move to `samples/vulnerable-app/good-versions.json`: `requests` 2.19.1 to 2.32.4, `lodash` 4.17.15 to 4.17.21, and `openssl.version` 1.0.1f to 1.1.1w. `gnureadline` stays on 8.1.2 and is still a **deny** for GPL-3.0. The report lists only CVE ids that are in `state.json`. The remediation section says `remaining CVEs: none`, `rolled back: false`, and `a human must review and merge`. The monorepo working tree is not the target, and this command does not push or merge.
+Inside `runs/<id>/workdir` only, branch `secagent/<id>` exists. The pins move to the versions with the best evidence: `requests` 2.19.1 to 2.33.0, `lodash` 4.17.15 to 4.18.0, and `openssl.version` 1.0.1f to 1.1.1w. `samples/vulnerable-app/good-versions.json` suggests 2.32.4 and 4.17.21, but the cache shows those leave CVEs open, so the report says why they were passed over. `gnureadline` stays on 8.1.2 and is still a **deny** for GPL-3.0. The report lists only CVE ids that are in `state.json`. The remediation section says `remaining CVEs: 10 proven fixed, 28 unknown (not proven fixed)`, `rolled back: false`, and `a human must review and merge`. The monorepo working tree is not the target, and this command does not push or merge.
 
 The mock script is the happy-path order (sbom, vuln, license, remediate, upgrade, verify, report). The vulnerability lookup reads `modules/secagent/data/vuln-cache/` and does not call OSV. OpenSSL entries were retrieved from OSV on 2026-12-17 for upstream ranges that include 1.0.1f. `good-versions.json` points OpenSSL at 1.1.1w, which has no cache file.
+
+#### Proof for each CVE
+
+Every CVE in the report gets a verdict and the evidence for it. The code decides these, never the model.
+
+| Verdict | Meaning |
+| --- | --- |
+| `FIXED` | a fixed version is recorded and the new pin is at or past it |
+| `STILL_OPEN` | the data shows the new pin is still affected, so the branch is rolled back |
+| `UNKNOWN` | the data does not settle it, so treat it as not fixed |
+
+Missing data is never treated as safe. All 28 OpenSSL CVEs are `UNKNOWN` because the cache records no fixed version for them. The report also lists new versions that have no cache entry, because newer CVEs in them were not checked. The breaking change risk is judged from the version numbers only.
+
+#### Checking what the AI says
+
+Model-written text (the fix rationale and the run summary) is compared with the verdicts before it can appear in the report. Text that names a CVE or version outside the evidence, gives a wrong count of fixed CVEs, or claims a complete fix that is not proven is left out, and the report lists the reasons. The blocked text is kept in `state.json` under `ai_review`. The checks are text patterns. They catch common false claims, not every possible one, so the verdict table is the part to rely on.
+
+To see a false claim blocked without a live model:
+
+```powershell
+$env:SECAGENT_LLM = "mock"
+secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_false_claim.jsonl
+```
+
+```bash
+export SECAGENT_LLM=mock
+secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_false_claim.jsonl
+```
+
+#### Rollback
 
 A copy whose test command exits 1 rolls the branch back. From the repository root, with the same mock setting:
 
@@ -217,7 +247,7 @@ python -m webapp
 It prints `webapp listening on 127.0.0.1:5000 only`. Then open http://127.0.0.1:5000. `--port N` picks another port.
 
 - **Metrics:** **Run demo replay** writes a new `sessions/demo-*` folder and shows its three anomalies (A001 leak, A002 spike, A003 error burst), the evidence, and `report.html`. You can also upload a CSV with an optional replay map JSON. On Windows a live capture panel starts and stops the interactive `metricsctl` through stdin, with an optional process name or PID.
-- **Secagent:** pick `vulnerable-app` or `repo-fail-tests`, mode `auto` or `prompt`, and the router: `route_order_fix.jsonl`, `route_order_fix_alt.jsonl`, or the configured LLM. The page shows the step timeline from `state.json`, the branch diff, and the rendered `report.md`. `repo-fail-tests` shows the **rolled back** banner. In prompt mode an Approve / Reject button answers the y/n question.
+- **Secagent:** pick `vulnerable-app` or `repo-fail-tests`, mode `auto` or `prompt`, and the router: `route_order_fix.jsonl`, `route_order_fix_alt.jsonl`, `route_false_claim.jsonl`, or the configured LLM. The page shows the proof table, the AI claims that passed or were blocked, the step timeline from `state.json`, the branch diff, and the rendered `report.md`. `repo-fail-tests` shows the **rolled back** banner. In prompt mode an Approve / Reject button answers the y/n question.
 - **Status:** the provider and model names, whether the configured endpoint answers, and a **Test LLM** button. It never shows API keys or other contents of `config/llm.json`.
 
 ## Models
@@ -237,6 +267,16 @@ cp config/llm.json.example config/llm.json
 `config/llm.json.example` points at a local Ollama server: provider `openai_compat`, base URL `http://127.0.0.1:11434/v1`, model `qwen2.5:7b-instruct`. Start Ollama with that model, then unset `SECAGENT_LLM` and `LLM_PROVIDER`, or set both to `openai_compat`, so the tools stop using the mock. If `qwen2.5:7b-instruct` is too heavy, set `model` to `qwen2.5:3b-instruct` in the same file.
 
 A cloud OpenAI-compatible API uses the same client. In `config/llm.json`, set `base_url` and `model` to that API. Put the key in the environment as `LLM_API_KEY`, not in a committed file. `LLM_BASE_URL` and `LLM_MODEL` override the file the same way. `config/llm.json` and API keys must never be committed.
+
+For Gemini, use `base_url` `https://generativelanguage.googleapis.com/v1beta/openai` and a stable text model such as `gemini-3.5-flash-lite`. The Status panel's endpoint check sends no key, so it can say a cloud endpoint does not answer when it works. Use **Test LLM** instead.
+
+To route secagent with the model, leave out `--mock-script`:
+
+```powershell
+secagent run --prepare samples/vulnerable-app --mode auto
+```
+
+Both tools keep going when a model call fails, so check that the model was used. In `report.md`, metricsctl writes `narrative unavailable` for a missing explanation, and secagent says the run used the degraded fixed-order fallback. `sessions/llm.jsonl` logs each call with its provider and model.
 
 ## Limits
 

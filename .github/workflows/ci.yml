@@ -72,6 +72,13 @@ jobs:
           SECAGENT_LLM: mock
         run: secagent run --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_order_fix.jsonl
 
+      - name: False AI claim is blocked
+        env:
+          SECAGENT_LLM: mock
+        run: |
+          secagent run --run-id false-claim --prepare samples/vulnerable-app --mode auto --mock-script modules/secagent/tests/fixtures/route_false_claim.jsonl
+          grep -F '**Blocked** (run summary)' runs/false-claim/report.md
+
       - name: Upload secagent report
         uses: actions/upload-artifact@v4
         with:
