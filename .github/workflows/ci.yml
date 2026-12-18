@@ -40,6 +40,14 @@ jobs:
             sessions/replay-demo/report.html
           if-no-files-found: error
 
+      - name: Upload metricsctl binary for the webapp tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: metricsctl-linux
+          path: build/metricsctl
+          if-no-files-found: error
+          retention-days: 1
+
   secagent:
     name: secagent
     runs-on: ubuntu-latest
@@ -70,3 +78,44 @@ jobs:
           name: secagent-report
           path: runs/**/report.md
           if-no-files-found: error
+
+  webapp:
+    name: webapp
+    # Runs after the metrics job and tests the metricsctl binary it built.
+    needs: metrics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download metricsctl from the metrics job
+        uses: actions/download-artifact@v4
+        with:
+          name: metricsctl-linux
+          path: bin
+
+      - name: Make metricsctl executable and check it runs
+        env:
+          LLM_PROVIDER: mock
+        run: |
+          chmod +x bin/metricsctl
+          ldd bin/metricsctl
+          ./bin/metricsctl replay --csv modules/metrics/data/demo.csv --out "$RUNNER_TEMP/smoke"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install secagent and webapp
+        run: |
+          pip install -e "modules/secagent[dev]"
+          pip install -e "modules/webapp[dev]"
+
+      - name: Pytest (web UI)
+        working-directory: modules/webapp
+        env:
+          SECAGENT_LLM: mock
+          LLM_PROVIDER: mock
+          METRICSCTL: ${{ github.workspace }}/bin/metricsctl
+          # Fail instead of skipping if the binary is missing.
+          WEBAPP_REQUIRE_METRICSCTL: "1"
+        run: pytest

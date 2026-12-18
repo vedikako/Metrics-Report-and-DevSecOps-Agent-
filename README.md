@@ -185,6 +185,41 @@ Prompt mode asks before the upgrade edits. Pass `--mode prompt` and answer `y` o
 
 The step-by-step presenter script is [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
+## Web UI
+
+A local Flask page drives both tools. It listens on `127.0.0.1` only, with no option to listen elsewhere, so it needs no login. It answers only requests whose `Host` is `127.0.0.1:<port>` or `localhost:<port>`, and refuses any POST whose `Origin` is from another site, so other web pages cannot drive it. It starts only a fixed list of commands (`metricsctl replay`, `metricsctl analyze`, the interactive `metricsctl` live capture, `python -m secagent agents|run`, and a read-only `git diff` inside `runs/<id>/workdir`), always as argument lists and never through a shell. A command that runs too long is stopped together with every process it started, and the page says so. Only one live capture runs at a time. Uploads must be UTF-8 CSV with a header row and no NUL bytes, up to 20 MB, and a replay map must be a JSON object; the server picks their file names. It serves report files only from `sessions/` and `runs/`, and shows `report.html` in a sandboxed frame with scripts disabled. A plain-English overview is in [docs/PROJECT_EXPLAINED.md](docs/PROJECT_EXPLAINED.md) and on the page's **How it works** tab.
+
+Install it into the same venv as secagent, after secagent:
+
+```powershell
+pip install -e "modules/webapp[dev]"
+```
+
+Build `metricsctl` first (see above). The app looks for it in `METRICSCTL`, then `build/`, `C:\build\incedo`, and `$HOME/build/incedo`. On Windows keep `C:\msys64\ucrt64\bin` on `PATH` so `libcurl-4.dll` loads.
+
+Start it from the repository root.
+
+Windows:
+
+```powershell
+$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
+.\modules\secagent\.venv\Scripts\python.exe -m webapp
+```
+
+Use the full path to the venv's Python here. MSYS2 can have its own `python.exe`, and putting its folder first on `PATH` makes plain `python` run that one, even with the venv active. It then fails with `No module named webapp`.
+
+Linux, with the venv active:
+
+```bash
+python -m webapp
+```
+
+It prints `webapp listening on 127.0.0.1:5000 only`. Then open http://127.0.0.1:5000. `--port N` picks another port.
+
+- **Metrics:** **Run demo replay** writes a new `sessions/demo-*` folder and shows its three anomalies (A001 leak, A002 spike, A003 error burst), the evidence, and `report.html`. You can also upload a CSV with an optional replay map JSON. On Windows a live capture panel starts and stops the interactive `metricsctl` through stdin, with an optional process name or PID.
+- **Secagent:** pick `vulnerable-app` or `repo-fail-tests`, mode `auto` or `prompt`, and the router: `route_order_fix.jsonl`, `route_order_fix_alt.jsonl`, or the configured LLM. The page shows the step timeline from `state.json`, the branch diff, and the rendered `report.md`. `repo-fail-tests` shows the **rolled back** banner. In prompt mode an Approve / Reject button answers the y/n question.
+- **Status:** the provider and model names, whether the configured endpoint answers, and a **Test LLM** button. It never shows API keys or other contents of `config/llm.json`.
+
 ## Models
 
 Demos and tests stay on the mock provider. A live model is a config change.
@@ -213,12 +248,17 @@ Secagent reads dependency manifests only: `requirements.txt`, `package.json`, `o
 ctest --test-dir C:\build\incedo --output-on-failure
 $env:SECAGENT_LLM = "mock"
 pytest modules\secagent\tests
+$env:METRICSCTL = "C:\build\incedo\metricsctl.exe"
+pytest modules\webapp\tests
 ```
 
 ```bash
 ctest --test-dir "$HOME/build/incedo" --output-on-failure
 export SECAGENT_LLM=mock
 pytest modules/secagent/tests
+METRICSCTL="$HOME/build/incedo/metricsctl" pytest modules/webapp/tests
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same CTest suite and pytest on Ubuntu with `SECAGENT_LLM=mock`, then the replay demo and the prepared-sample demo. It does not call OSV or a live model, and it does not run secagent against the monorepo checkout.
+The web UI tests use Flask's test client and a temporary `sessions/` and `runs/`. They cover the command allowlist, the Host and Origin checks, upload size and content rules, path traversal, the report sandbox header, timeouts that kill a whole process tree, the single live capture, the Markdown renderer, the demo replay (three anomalies), and the secagent happy path, rollback, and prompt mode with the mock router. Tests that need `metricsctl` are skipped if it is not found, unless `WEBAPP_REQUIRE_METRICSCTL=1` is set.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same CTest suite and pytest on Ubuntu with `SECAGENT_LLM=mock`, then the replay demo and the prepared-sample demo, then, after the metrics job, the web UI tests against the metricsctl binary that job built (`METRICSCTL` points at it and a missing binary fails the job). It does not call OSV or a live model, and it does not run secagent against the monorepo checkout.
