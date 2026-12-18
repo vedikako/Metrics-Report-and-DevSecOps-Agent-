@@ -2,5 +2,5 @@
   "requests": "Apache-2.0",
   "lodash": "MIT",
   "gnureadline": "GPL-3.0",
-  "openssl": "Apache-2.0"
+  "openssl": "OpenSSL"
 }

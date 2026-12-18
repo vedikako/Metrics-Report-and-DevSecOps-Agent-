@@ -79,7 +79,7 @@ def findings_from_record(
                 "fixed_versions": list(f.get("fixed_versions") or []),
                 "summary": f.get("summary"),
                 "source": "cache",
-                "retrieval_date": record.get("retrieval_date"),
+                "retrieval_date": f.get("retrieval_date") or record.get("retrieval_date"),
             }
         )
     return out

@@ -13,6 +13,18 @@
   },
   "findings": [
     {
+      "cve": "CVE-2014-0160",
+      "osv_id": "CVE-2014-0160",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "severity": null,
+      "fixed_versions": [
+        "1.0.1g"
+      ],
+      "fixed_versions_source": "advisory text",
+      "retrieval_date": "2026-12-19",
+      "summary": "Heartbleed. The (1) TLS and (2) DTLS implementations in OpenSSL 1.0.1 before 1.0.1g do not properly handle Heartbeat Extension packets, which allows remote attackers to obtain sensitive information from process memory via crafted packets that trigger a buffer over-read, as demonstrated by reading private keys."
+    },
+    {
       "cve": "CVE-2016-0702",
       "osv_id": "CVE-2016-0702",
       "cvss": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
