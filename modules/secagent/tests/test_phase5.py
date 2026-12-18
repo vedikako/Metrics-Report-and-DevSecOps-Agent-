@@ -108,7 +108,7 @@ def test_openssl_cache_matches_sample_pin(repo_root: Path, sample_dir: Path) -> 
     assert cache["source"] == "osv"
     assert cache["retrieval_date"]
     assert cache["findings"]
-    assert good["openssl"] == "1.1.1w"
+    assert good["openssl"] == "3.5.10"
     assert good["openssl"] != pin
     assert not (cache_dir / f"openssl-{good['openssl']}.json").exists()
     assert not (cache_dir / "openssl-1.0.2k.json").exists()
@@ -269,7 +269,7 @@ def test_remediate_drops_version_999(
     tos = {a["package"]: a["to"] for a in patch["plan"]["actions"]}
     assert tos["requests"] == "2.33.0"
     assert tos["lodash"] == "4.18.0"
-    assert tos["openssl"] == "1.1.1w"
+    assert tos["openssl"] == "3.5.10"
     allowed = allowed_versions(prepared_workdir)
     for action in patch["plan"]["actions"]:
         assert action["to"] in versions_for(allowed, action["package"])
@@ -315,9 +315,9 @@ def test_happy_path_bumps_pins(
     assert "`requirements.txt`" in report
     assert "2.19.1" in report and "2.33.0" in report
     assert "4.17.15" in report and "4.18.0" in report
-    assert "1.0.1f" in report and "1.1.1w" in report
+    assert "1.0.1f" in report and "3.5.10" in report
     assert "remaining CVEs: none" not in report
-    assert "remaining CVEs: 10 proven fixed, 28 unknown (not proven fixed)" in report
+    assert "remaining CVEs: 11 proven fixed, 28 unknown (not proven fixed)" in report
     assert "rolled back: false" in report
     assert "a human must review and merge" in report
     assert "The change was rolled back because" not in report

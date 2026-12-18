@@ -1,6 +1,6 @@
 {
   "requests": "2.32.4",
   "lodash": "4.17.21",
-  "openssl": "1.1.1w",
+  "openssl": "3.5.10",
   "gnureadline": "8.1.2"
 }

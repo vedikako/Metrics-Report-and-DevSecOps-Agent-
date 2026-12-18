@@ -163,9 +163,9 @@ The command prints the full path of `runs/<id>/report.md`. That file starts with
 
 > Verification re-scanned the updated manifest pins against the local vulnerability cache. It did not rebuild the project, install dependencies, or compile OpenSSL.
 
-Inside `runs/<id>/workdir` only, branch `secagent/<id>` exists. The pins move to the versions with the best evidence: `requests` 2.19.1 to 2.33.0, `lodash` 4.17.15 to 4.18.0, and `openssl.version` 1.0.1f to 1.1.1w. `samples/vulnerable-app/good-versions.json` suggests 2.32.4 and 4.17.21, but the cache shows those leave CVEs open, so the report says why they were passed over. `gnureadline` stays on 8.1.2 and is still a **deny** for GPL-3.0. The report lists only CVE ids that are in `state.json`. The remediation section says `remaining CVEs: 10 proven fixed, 28 unknown (not proven fixed)`, `rolled back: false`, and `a human must review and merge`. The monorepo working tree is not the target, and this command does not push or merge.
+Inside `runs/<id>/workdir` only, branch `secagent/<id>` exists. The pins move to the versions with the best evidence: `requests` 2.19.1 to 2.33.0, `lodash` 4.17.15 to 4.18.0, and `openssl.version` 1.0.1f to 3.5.10. `samples/vulnerable-app/good-versions.json` suggests 2.32.4 and 4.17.21, but the cache shows those leave CVEs open, so the report says why they were passed over. `gnureadline` stays on 8.1.2 and is still a **deny** for GPL-3.0. The report lists only CVE ids that are in `state.json`. The remediation section says `remaining CVEs: 11 proven fixed, 28 unknown (not proven fixed)`, `rolled back: false`, and `a human must review and merge`. The monorepo working tree is not the target, and this command does not push or merge.
 
-The mock script is the happy-path order (sbom, vuln, license, remediate, upgrade, verify, report). The vulnerability lookup reads `modules/secagent/data/vuln-cache/` and does not call OSV. OpenSSL entries were retrieved from OSV on 2026-12-17 for upstream ranges that include 1.0.1f. `good-versions.json` points OpenSSL at 1.1.1w, which has no cache file.
+The mock script is the happy-path order (sbom, vuln, license, remediate, upgrade, verify, report). The vulnerability lookup reads `modules/secagent/data/vuln-cache/` and does not call OSV. OpenSSL entries were retrieved from OSV on 2026-12-17 for upstream ranges that include 1.0.1f. That query does not return Heartbleed (CVE-2014-0160), so it was added by hand on 2026-12-19 from its OSV entry, with the fixed version 1.0.1g taken from the advisory text. `good-versions.json` points OpenSSL at 3.5.10, a long-term support release supported until April 2030, which has no cache file. The older 1.1.1 series has been out of public support since September 2023.
 
 #### Proof for each CVE
 
@@ -177,7 +177,7 @@ Every CVE in the report gets a verdict and the evidence for it. The code decides
 | `STILL_OPEN` | the data shows the new pin is still affected, so the branch is rolled back |
 | `UNKNOWN` | the data does not settle it, so treat it as not fixed |
 
-Missing data is never treated as safe. All 28 OpenSSL CVEs are `UNKNOWN` because the cache records no fixed version for them. The report also lists new versions that have no cache entry, because newer CVEs in them were not checked. The breaking change risk is judged from the version numbers only.
+Missing data is never treated as safe. 28 of the 29 OpenSSL CVEs are `UNKNOWN` because the cache records no fixed version for them. The exception is Heartbleed (CVE-2014-0160). The report also lists new versions that have no cache entry, because newer CVEs in them were not checked. The breaking change risk is judged from the version numbers only.
 
 #### Checking what the AI says
 

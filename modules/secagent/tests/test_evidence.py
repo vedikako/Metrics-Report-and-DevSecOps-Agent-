@@ -22,6 +22,7 @@ from secagent.tools.evidence import (
     version_key,
 )
 from secagent.tools.versions import choose_upgrade
+from secagent.tools.vuln_cache import load_cache_records, scan_components
 
 
 def _finding(name: str, version: str, fixed: list[str], cve: str = "CVE-2020-1") -> dict:
@@ -73,6 +74,30 @@ def test_judge(fixed: list[str], target: str, verdict: str) -> None:
 def test_record_for_the_new_version_overrides_the_fixed_version() -> None:
     record = {"findings": [{"cve": "CVE-2020-1"}]}
     assert judge(_finding("x", "1.0", ["1.5"]), "1.5", record)[0] == STILL_OPEN
+
+
+def test_real_cache_reports_cves_left_open_by_an_incomplete_bump() -> None:
+    components = [
+        {"name": "requests", "version": "2.19.1", "ecosystem": "PyPI"},
+        {"name": "lodash", "version": "4.17.15", "ecosystem": "npm"},
+    ]
+    findings = scan_components(components)["findings"]
+    rows = judge_all(findings, {"requests": "2.32.4", "lodash": "4.17.21"}, load_cache_records())
+    assert {r["cve"] for r in rows if r["verdict"] == STILL_OPEN} == {
+        "CVE-2026-25645",
+        "CVE-2025-13465",
+        "CVE-2026-4800",
+    }
+
+
+def test_heartbleed_is_found_and_proven_fixed() -> None:
+    findings = scan_components([{"name": "openssl", "version": "1.0.1f", "ecosystem": "OpenSSL"}])[
+        "findings"
+    ]
+    rows = judge_all(findings, {"openssl": "3.5.10"}, load_cache_records())
+    (row,) = [r for r in rows if r["cve"] == "CVE-2014-0160"]
+    assert row["verdict"] == FIXED
+    assert "1.0.1g" in row["evidence"] and "2026-12-19" in row["evidence"]
 
 
 def test_choose_upgrade_passes_over_a_pin_that_leaves_cves_open() -> None:
@@ -183,7 +208,7 @@ def test_false_summary_is_blocked_end_to_end(
     assert any("3.9.9" in p for p in item["problems"])
     report = Path(final["report_path"]).read_text(encoding="utf-8")
     assert "**Blocked** (run summary)" in report
-    assert "All 38 vulnerabilities are fixed" not in report
+    assert "All 39 vulnerabilities are fixed" not in report
     saved = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
     assert saved["ai_review"] == final["ai_review"]
-    assert [v["verdict"] for v in final["verify"]["verdicts"]].count(FIXED) == 10
+    assert [v["verdict"] for v in final["verify"]["verdicts"]].count(FIXED) == 11

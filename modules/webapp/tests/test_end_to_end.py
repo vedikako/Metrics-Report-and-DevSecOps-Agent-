@@ -53,14 +53,14 @@ def test_secagent_happy_path(client, settings):
     assert st["rolled_back"] is False and st["degraded"] is False
     assert st["branch"] == f"secagent/{run_id}"
     assert "+requests==2.33.0" in st["diff"]
-    assert "+1.1.1w" in st["diff"]
+    assert "+3.5.10" in st["diff"]
     assert '"lodash": "4.18.0"' in st["diff"]
     assert st["report_html"].startswith(
         "<p>Verification re-scanned the updated manifest pins against the local vulnerability cache."
     )
-    assert "remaining CVEs: 10 proven fixed, 28 unknown" in st["report_html"]
+    assert "remaining CVEs: 11 proven fixed, 28 unknown" in st["report_html"]
     verdicts = [v["verdict"] for v in st["verdicts"]]
-    assert (verdicts.count("FIXED"), verdicts.count("UNKNOWN"), len(verdicts)) == (10, 28, 38)
+    assert (verdicts.count("FIXED"), verdicts.count("UNKNOWN"), len(verdicts)) == (11, 28, 39)
     assert all(v["evidence"] for v in st["verdicts"])
     assert {a["package"]: a["breaking_risk"] for a in st["plan"]}["openssl"] == "likely"
     assert st["ai_review"] == []
@@ -75,8 +75,8 @@ def test_secagent_blocks_a_false_ai_claim(client):
     st = wait_run(client, run_id)
     (item,) = st["ai_review"]
     assert item["accepted"] is False and item["problems"]
-    assert "All 38 vulnerabilities are fixed" in item["text"]
-    assert "All 38 vulnerabilities are fixed" not in st["report_html"]
+    assert "All 39 vulnerabilities are fixed" in item["text"]
+    assert "All 39 vulnerabilities are fixed" not in st["report_html"]
     assert "Blocked" in st["report_html"]
 
 
