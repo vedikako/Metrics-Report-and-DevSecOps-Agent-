@@ -40,6 +40,19 @@ def redact(text: str) -> str:
     return SECRET_RE.sub(r"\1: [REDACTED]", text)
 
 
+def strip_model_text(text: str) -> str:
+    """Drop a BOM, outer whitespace, and one surrounding Markdown code fence.
+
+    Some models wrap JSON in ```json ... ``` even when told to reply with JSON
+    only. Same rules as strip_model_text in shared/src/json_util.c.
+    """
+    text = text.removeprefix("\ufeff").strip()
+    if text.startswith("```"):
+        _, _, body = text.partition("\n")
+        text = body.strip().removesuffix("```").strip()
+    return text
+
+
 def load_llm_config(repo_root: Path | None = None) -> dict[str, Any]:
     root = repo_root or find_repo_root()
     cfg: dict[str, Any] = {
@@ -132,9 +145,9 @@ class LlmClient:
                 err = call_err
                 continue
             try:
-                data = json.loads(raw)
+                data = json.loads(strip_model_text(last_raw))
             except json.JSONDecodeError as exc:
-                err = f"invalid JSON: {exc}"
+                err = f"invalid JSON: {exc}; reply began {last_raw[:80]!r}"
                 continue
             if not isinstance(data, dict):
                 err = "response is not a JSON object"
