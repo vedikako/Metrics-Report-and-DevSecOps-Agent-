@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Metrics · Metrics and secagent{% endblock %}
+{% block main %}
+<h1>Metrics</h1>
+
+<section class="card">
+  <h2>Run</h2>
+  <div class="row">
+    <label>Explanations
+      <select id="explanations">
+        <option value="mock" selected>mock provider (offline)</option>
+        <option value="configured">configured LLM</option>
+      </select>
+    </label>
+    <button type="button" id="demo-run" class="primary">Run demo replay</button>
+  </div>
+  <form id="upload-form" class="row" enctype="multipart/form-data">
+    <label>CSV (max 20 MB) <input type="file" name="csv" accept=".csv" required></label>
+    <label>Replay map (optional .json) <input type="file" name="map" accept=".json"></label>
+    <button type="submit">Upload and replay</button>
+  </form>
+  <p id="run-msg" class="msg" aria-live="polite"></p>
+</section>
+
+{% if live_supported %}
+<section class="card" id="live-panel">
+  <h2>Live capture</h2>
+  <form id="live-form" class="row">
+    <label>Process name or PID (optional) <input type="text" name="target" maxlength="64" placeholder="e.g. python.exe or 1234"></label>
+    <button type="submit" id="live-start">Start</button>
+    <button type="button" id="live-stop" disabled>Stop</button>
+  </form>
+  <p id="live-msg" class="msg" aria-live="polite"></p>
+  <pre id="live-out" class="console" hidden></pre>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Sessions</h2>
+  <table class="list">
+    <thead><tr><th>Session</th><th>Source</th><th>Input</th><th>Rows</th><th>Anomalies</th></tr></thead>
+    <tbody id="sessions"></tbody>
+  </table>
+</section>
+
+<section class="card" id="session-view" hidden>
+  <h2>Session <span id="sv-name"></span></h2>
+  <div id="sv-banner"></div>
+  <p class="row">
+    <button type="button" id="sv-analyze">Re-run analysis</button>
+    <a id="sv-md" target="_blank" rel="noopener">report.md</a>
+    <a id="sv-json" target="_blank" rel="noopener">anomalies.json</a>
+  </p>
+  <h3>Anomalies (<span id="sv-count">0</span>)</h3>
+  <table class="list">
+    <thead><tr><th>Id</th><th>Method</th><th>Metric</th><th>Score</th><th>Evidence</th></tr></thead>
+    <tbody id="anomalies"></tbody>
+  </table>
+  <h3>Report</h3>
+  <iframe id="report-frame" title="report.html" sandbox=""></iframe>
+</section>
+{% endblock %}
