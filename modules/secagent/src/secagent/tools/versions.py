@@ -9,8 +9,16 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 from secagent.git_safety import GitSafetyError
+from secagent.tools.evidence import (
+    STILL_OPEN,
+    UNKNOWN,
+    count_verdicts,
+    judge_all,
+    version_key,
+)
 from secagent.tools.vuln_cache import load_cache_records
 
 _VERSION_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
@@ -87,30 +95,43 @@ def good_version_for(good: dict[str, str], package: str) -> str | None:
     return None
 
 
-def _version_key(value: str) -> tuple:
-    parts: list[tuple] = []
-    for piece in re.split(r"[.\-]", value):
-        if piece.isdigit():
-            parts.append((0, int(piece)))
-        else:
-            parts.append((1, piece))
-    return tuple(parts)
-
-
-def choose_target(
+def choose_upgrade(
     package: str,
     current: str,
     allowed: dict[str, set[str]],
     good: dict[str, str],
-) -> str | None:
-    """Prefer the good-versions pin when it differs from the current pin."""
-    allowed_set = versions_for(allowed, package)
-    if not allowed_set:
-        return None
-    gv = good_version_for(good, package)
-    if gv and gv in allowed_set and gv != current:
-        return gv
-    candidates = sorted((v for v in allowed_set if v != current), key=_version_key)
-    if not candidates:
-        return None
-    return candidates[-1]
+    findings: list[dict[str, Any]],
+    records: list[dict[str, Any]],
+) -> tuple[str | None, str | None]:
+    """Return (target, note): the allowed version with the best evidence.
+
+    Order: fewest CVEs still open, then fewest unknown, then the good-versions
+    pin, then the smallest jump. Never a downgrade. The note says when the
+    good-versions pin was passed over because it leaves CVEs open.
+    """
+    pinned = good_version_for(good, package)
+    now = version_key(package, current)
+
+    def verdicts(version: str) -> list[dict[str, Any]]:
+        return judge_all(findings, {package.lower(): version}, records)
+
+    ranked = []
+    for version in versions_for(allowed, package):
+        key = version_key(package, version)
+        if version == current or key is None or now is None or key <= now:
+            continue
+        counts = count_verdicts(verdicts(version))
+        if counts[STILL_OPEN] == sum(counts.values()):
+            continue  # nothing improves
+        ranked.append(
+            ((counts[STILL_OPEN], counts[UNKNOWN], version != pinned, key), version)
+        )
+    if not ranked:
+        return None, None
+    target = min(ranked)[1]
+    note = None
+    if pinned and pinned not in (target, current):
+        left = [r["cve"] for r in verdicts(pinned) if r["verdict"] == STILL_OPEN]
+        if left:
+            note = f"good-versions.json suggests {pinned}, which leaves {', '.join(left)} open"
+    return target, note

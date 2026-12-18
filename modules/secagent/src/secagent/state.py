@@ -18,6 +18,9 @@ AGENT_KEYS = {
     "report": "report_path",
 }
 
+# Other keys an agent may write besides its own.
+EXTRA_KEYS = {"report": {"ai_review"}}
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -27,7 +30,10 @@ def new_state(
     run_id: str,
     repo: str,
     mode: str,
-    goal: str = "Scan dependencies for known CVEs and license problems, then write a report.",
+    goal: str = (
+        "Scan dependencies for known CVEs and license problems, fix the CVEs on a sandbox "
+        "branch, verify the fix, then write a report."
+    ),
 ) -> dict[str, Any]:
     return {
         "run_id": run_id,
@@ -41,6 +47,7 @@ def new_state(
         "upgrade": None,
         "verify": None,
         "report_path": None,
+        "ai_review": [],
         "history": [],
         "degraded": False,
         "last_error": None,
@@ -84,6 +91,8 @@ def apply_agent_patch(
         if key in AGENT_KEYS.values():
             raise ValueError(f"agent {agent!r} may not write key {key!r}")
         # Allow degraded / meta only via orchestrator, not agents.
+        if key in EXTRA_KEYS.get(agent, set()):
+            state[key] = value
 
     state["history"].append(
         {

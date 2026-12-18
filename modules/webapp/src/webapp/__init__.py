@@ -481,13 +481,16 @@ def create_app(settings: Settings | None = None) -> Flask:
                 "awaiting_approval": bool(job and job.awaiting_approval and running),
                 "decision": job.decision if job else None,
                 "plan": [
-                    {k: a.get(k) for k in ("manifest", "package", "from", "to")}
+                    {k: a.get(k) for k in ("manifest", "package", "from", "to", "breaking_risk", "note")}
                     for a in (plan.get("actions") or [])
                     if isinstance(a, dict)
                 ],
                 "timeline": timeline,
                 "rolled_back": bool(verify.get("rolled_back")),
                 "tests_passed": verify.get("tests_passed"),
+                "verdicts": [r for r in verify.get("verdicts") or [] if isinstance(r, dict)],
+                "unscanned_versions": verify.get("unscanned_versions") or [],
+                "ai_review": [r for r in state.get("ai_review") or [] if isinstance(r, dict)],
                 "degraded": bool(state.get("degraded")),
                 "timed_out": bool(job and job.timed_out),
                 "last_error": state.get("last_error"),

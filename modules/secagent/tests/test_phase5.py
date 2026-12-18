@@ -77,8 +77,9 @@ def _pins(repo: Path) -> dict[str, str]:
 def _assert_good_pins(repo: Path) -> None:
     good = json.loads((repo / "good-versions.json").read_text(encoding="utf-8"))
     pins = _pins(repo)
-    assert pins["requests"] == good["requests"]
-    assert pins["lodash"] == good["lodash"]
+    # good-versions.json suggests 2.32.4 and 4.17.21, but the cache shows both leave a CVE open.
+    assert pins["requests"] == "2.33.0"
+    assert pins["lodash"] == "4.18.0"
     assert pins["openssl"] == good["openssl"]
     assert pins["gnureadline"] == good["gnureadline"]
 
@@ -266,8 +267,8 @@ def test_remediate_drops_version_999(
     assert "9.9.9" not in json.dumps(patch)
     assert "discarded version 9.9.9" in caplog.text
     tos = {a["package"]: a["to"] for a in patch["plan"]["actions"]}
-    assert tos["requests"] == "2.32.4"
-    assert tos["lodash"] == "4.17.21"
+    assert tos["requests"] == "2.33.0"
+    assert tos["lodash"] == "4.18.0"
     assert tos["openssl"] == "1.1.1w"
     allowed = allowed_versions(prepared_workdir)
     for action in patch["plan"]["actions"]:
@@ -312,10 +313,11 @@ def test_happy_path_bumps_pins(
     assert report.startswith(CACHE_RESCAN_SENTENCE)
     assert "secagent/happy1" in report
     assert "`requirements.txt`" in report
-    assert "2.19.1" in report and "2.32.4" in report
-    assert "4.17.15" in report and "4.17.21" in report
+    assert "2.19.1" in report and "2.33.0" in report
+    assert "4.17.15" in report and "4.18.0" in report
     assert "1.0.1f" in report and "1.1.1w" in report
-    assert "remaining CVEs: none" in report
+    assert "remaining CVEs: none" not in report
+    assert "remaining CVEs: 10 proven fixed, 28 unknown (not proven fixed)" in report
     assert "rolled back: false" in report
     assert "a human must review and merge" in report
     assert "The change was rolled back because" not in report

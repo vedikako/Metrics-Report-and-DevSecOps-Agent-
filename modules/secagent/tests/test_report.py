@@ -121,7 +121,20 @@ def test_report_wording_rollback_and_success() -> None:
             "verification": "cache-rescan",
         },
     }
-    ok = render_report(clean)
+    assert "remaining CVEs: none" not in render_report(clean)  # no evidence was recorded
+
+    def with_verdicts(*verdicts: str) -> dict:
+        rows = [
+            {"cve": f"CVE-2018-{i}", "package": "requests", "from": "2.19.1", "to": "2.32.4",
+             "verdict": v, "evidence": "e"}
+            for i, v in enumerate(verdicts)
+        ]
+        return {**clean, "verify": {**clean["verify"], "verdicts": rows}}
+
+    partly = render_report(with_verdicts("FIXED", "UNKNOWN"))
+    assert "remaining CVEs: none" not in partly
+    assert "1 proven fixed, 1 unknown" in partly
+    ok = render_report(with_verdicts("FIXED", "FIXED"))
     assert "remaining CVEs: none" in ok
     assert "a human must review and merge" in ok
     assert "The change was rolled back because" not in ok

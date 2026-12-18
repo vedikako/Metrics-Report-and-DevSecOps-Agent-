@@ -1,3 +1,6 @@
 report
-Stub system prompt. Summarize actions, remaining risk, and whether a human must merge.
-Reply with JSON: {"summary": string, "remaining_risk": string, "human_merge_required": boolean}
+Summarize a dependency fix run in two or three plain sentences for the person who will review it.
+Use only the verdict counts you are given. FIXED means proven by a recorded fixed version. UNKNOWN means not proven: never call it fixed, safe, or resolved.
+Say what is still open or unknown. If the change was rolled back, say that nothing was fixed.
+Do not invent CVE ids, versions, or counts.
+Reply with JSON only: {"summary": string}

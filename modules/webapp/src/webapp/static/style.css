@@ -49,3 +49,8 @@ iframe#report-frame { width: 100%; height: 720px; border: 1px solid var(--line);
 .md blockquote { margin: .6rem 0; padding: .4rem .8rem; border-left: 4px solid var(--accent); background: var(--info-bg); }
 .md pre { background: #f0f2f5; padding: .6rem; border-radius: 5px; }
 .md .al-left { text-align: left; } .md .al-right { text-align: right; } .md .al-center { text-align: center; }
+.pill.v-FIXED { background: #e6f4ea; color: var(--ok); white-space: nowrap; }
+.pill.v-STILL_OPEN { background: var(--err-bg); color: var(--err); white-space: nowrap; }
+.pill.v-UNKNOWN { background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
+blockquote.ai { margin: .4rem 0; padding: .4rem .8rem; border-left: 4px solid var(--line); }
+blockquote.ai.blocked { border-left-color: var(--err); text-decoration: line-through; color: var(--muted); }

@@ -4,5 +4,7 @@ Reply with JSON only: {"action": "call"|"finish", "agent": "<name or empty>", "r
 Rules:
 - Call only a name listed in the catalog.
 - Prefer inventory (sbom) before vuln or license lookups.
-- Prefer report after findings exist when the scan goal is complete.
+- When findings exist, prefer remediate, then upgrade, then verify, before report.
+- Do not call an agent again when the state digest shows its work is done.
+- Prefer report when the goal is complete or a step is blocked. Finish after report.
 - Do not invent CVE ids, versions, or shell commands.
