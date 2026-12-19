@@ -168,6 +168,10 @@ def create_app(settings: Settings | None = None) -> Flask:
             mock_scripts=list(s.mock_scripts),
         )
 
+    @app.get("/guide")
+    def guide_page():
+        return page("guide.html", active="guide")
+
     @app.get("/how-it-works")
     def explained_page():
         try:

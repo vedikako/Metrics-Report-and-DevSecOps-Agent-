@@ -3,6 +3,17 @@
 {% block main %}
 <h1>Secagent</h1>
 
+<details class="card help" data-help="secagent">
+  <summary>How to use this page</summary>
+  <ol>
+    <li>Leave the choices as they are and press <strong>Run</strong>. It fixes a sample project on a separate branch.</li>
+    <li>Read <strong>Proof of fixes</strong>: each known vulnerability is proven fixed, still open, or unknown.</li>
+    <li>Look at <strong>Branch diff</strong> to see exactly which versions changed.</li>
+    <li>Run again with other choices to see a blocked false claim, a rollback, or an approval step.</li>
+  </ol>
+  <p><a href="/guide#secagent">Full steps in the Guide</a></p>
+</details>
+
 <section class="card">
   <h2>Run</h2>
   <form id="sa-form" class="row">

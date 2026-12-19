@@ -54,3 +54,8 @@ iframe#report-frame { width: 100%; height: 720px; border: 1px solid var(--line);
 .pill.v-UNKNOWN { background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
 blockquote.ai { margin: .4rem 0; padding: .4rem .8rem; border-left: 4px solid var(--line); }
 blockquote.ai.blocked { border-left-color: var(--err); text-decoration: line-through; color: var(--muted); }
+.help summary { font-weight: 600; cursor: pointer; } .help ol { margin: .6rem 0; padding-left: 1.4rem; } .help p { margin: 0; }
+.help { background: var(--info-bg); border-color: #c8d8fb; }
+.guide section { scroll-margin-top: 1rem; } .guide li { margin: .35rem 0; } .guide h3 { margin-top: 1.4rem; }
+.guide .checks { list-style: none; padding: 0; } .guide td:first-child { white-space: nowrap; }
+@media (max-width: 600px) { .guide td:first-child { white-space: normal; } }

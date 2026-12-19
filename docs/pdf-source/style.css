@@ -1,0 +1,21 @@
+@page { size: A4; margin: 20mm 18mm 20mm; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt "Segoe UI", sans-serif; color: #5d6773; } @bottom-left { content: "Metrics Report and DevSecOps Agent"; font: 9pt "Segoe UI", sans-serif; color: #5d6773; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10.5pt/1.5 "Segoe UI", "DejaVu Sans", sans-serif; color: #1d232b; }
+h1 { font-size: 24pt; line-height: 1.2; margin: 0 0 3mm; color: #18202b; }
+h2 { font-size: 15.5pt; margin: 7.5mm 0 2.5mm; padding-bottom: 1mm; border-bottom: 1.5px solid #2357c6; break-after: avoid; }
+h3 { font-size: 12pt; margin: 5.5mm 0 1.5mm; break-after: avoid; }
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; } ul, ol { margin: 0 0 3mm; padding-left: 6mm; } li { margin: 0 0 1mm; }
+.lead { font-size: 12pt; color: #3c4653; margin-bottom: 5mm; }
+a { color: #2357c6; text-decoration: none; }
+code { font: 9.2pt Consolas, "DejaVu Sans Mono", monospace; background: #f0f2f5; padding: 0 1mm; border-radius: 2px; overflow-wrap: anywhere; }
+pre { font: 9pt/1.45 Consolas, "DejaVu Sans Mono", monospace; background: #f0f2f5; padding: 3mm; border-radius: 4px; white-space: pre-wrap; break-inside: avoid; margin: 0 0 3mm; }
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 9.5pt; line-height: 1.4; }
+td:first-child code { white-space: nowrap; }
+th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 1px solid #dde1e6; }
+th { background: #eef2fb; color: #1d3f86; } tr { break-inside: avoid; } thead { display: table-header-group; }
+.note { background: #fff4e0; border-left: 3px solid #d08a1d; padding: 2.5mm 3.5mm; margin: 0 0 4mm; break-inside: avoid; }
+.toc { columns: 2; background: #f6f7f9; padding: 4mm 4mm 3mm 9mm; border-radius: 4px; }
+figure { margin: 2mm 0 5mm; break-inside: avoid; } figcaption { font-size: 9pt; color: #5d6773; margin-top: 1mm; }
+svg { width: 100%; height: auto; display: block; } svg text { font: 13px "Segoe UI", "DejaVu Sans", sans-serif; fill: #1d232b; text-anchor: middle; }
+svg .s { font-size: 11px; fill: #5d6773; } svg .b { fill: #fff; stroke: #2357c6; stroke-width: 1.4; } svg .k { fill: #eef2fb; stroke: #2357c6; stroke-width: 1.4; } svg .w { fill: #fff4e0; stroke: #d08a1d; stroke-width: 1.4; }
+svg .l { stroke: #5d6773; stroke-width: 1.4; fill: none; marker-end: url(#a); }

@@ -44,6 +44,7 @@ async function loadStatus() {
   if (!s.config_file) notes.push("config/llm.json is absent; defaults are in use.");
   if (s.env_override) notes.push("Provider is set by an environment variable.");
   $("st-note").textContent = notes.join(" ");
+  renderSetup(s);
 }
 
 function initStatus() {
@@ -56,6 +57,44 @@ function initStatus() {
       ? `ok in ${r.latency_ms} ms${r.mock ? " (mock provider, no network)" : ""}`
       : `failed: ${r.error || "no answer"}`;
   });
+}
+
+// ------------------------------------------------------------------ guide
+
+// Fills the "Is it ready?" list, which only the Guide page has.
+function renderSetup(s) {
+  const list = $("setup-checks");
+  if (!list) return;
+  const row = (ok, label, text) => {
+    const li = document.createElement("li");
+    li.append(el("span", label, "pill " + (ok ? "done" : "v-UNKNOWN")), el("span", " " + text));
+    return li;
+  };
+  const tool = s.metricsctl_found
+    ? row(true, "Ready", "metricsctl was found, so the Metrics page works.")
+    : row(false, "Missing", "metricsctl was not found. Build it as the README describes, then restart the app. The Secagent page works without it.");
+  let model;
+  if (s.provider === "mock") {
+    model = row(true, "Offline", "The mock provider is set, so no real model is used. The demos need nothing more.");
+  } else if (!s.config_file) {
+    model = row(false, "Optional", "No model settings file yet. The demos work without one.");
+  } else {
+    model = row(true, "Set", `The model is ${s.model || "not named"}. Press Test LLM in the Status box to check that it answers.`);
+  }
+  list.replaceChildren(tool, model);
+}
+
+// Help panels start open and stay closed once the user closes them.
+function initHelp() {
+  for (const d of document.querySelectorAll("details[data-help]")) {
+    const key = "help-closed-" + d.dataset.help;
+    let closed = false;
+    try { closed = localStorage.getItem(key) === "1"; } catch (_) { /* storage is off */ }
+    d.open = !closed;
+    d.addEventListener("toggle", () => {
+      try { localStorage.setItem(key, d.open ? "0" : "1"); } catch (_) { /* storage is off */ }
+    });
+  }
 }
 
 // ------------------------------------------------------------------ metrics
@@ -80,7 +119,7 @@ async function loadSessions(select) {
   }
   if (!body.children.length) {
     const tr = document.createElement("tr");
-    const td = el("td", "No sessions yet.", "hint"); td.colSpan = 5; tr.appendChild(td);
+    const td = el("td", "No sessions yet. Press Run demo replay to make one.", "hint"); td.colSpan = 5; tr.appendChild(td);
     body.appendChild(tr);
   }
   if (select) showSession(select);
@@ -316,6 +355,7 @@ function initSecagent() {
 
 document.addEventListener("DOMContentLoaded", () => {
   initStatus();
+  initHelp();
   const page = document.body.dataset.page;
   if (page === "metrics") initMetrics();
   if (page === "secagent") initSecagent();
