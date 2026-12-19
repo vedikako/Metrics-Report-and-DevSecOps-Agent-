@@ -80,5 +80,6 @@ On Linux, use `cp` and `export LLM_API_KEY="your-key"`. Never commit `config/llm
 
 ## Documentation
 
+- [All project documentation (Google Drive)](https://drive.google.com/drive/folders/1I_c4wr1uB1VpBVfe-75b2YXryEVDP5B4)
 - [How it works](docs/How-It-Works.pdf)
 - [How it was built, and every decision](docs/Design-and-Decisions.pdf)
