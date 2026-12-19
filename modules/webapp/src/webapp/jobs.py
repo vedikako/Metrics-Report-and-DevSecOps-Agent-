@@ -20,6 +20,9 @@ APPROVAL_MARKER = "Apply these edits on a sandbox branch? [y/n]"
 SECAGENT_TIMEOUT_S = 15 * 60
 LIVE_STOP_TIMEOUT_S = 60
 _WROTE_RE = re.compile(r"^wrote (\S.*)$")
+# metricsctl prints its prompt without a newline, so it lands at the start of
+# the next line it writes: "metrics> capturing ...".
+_PROMPT_RE = re.compile(r"^(?:metrics> ?)+")
 
 
 class _ProcReader:
@@ -152,7 +155,8 @@ class LiveCapture:
         return self.proc is not None and self.proc.poll() is None
 
     def output(self) -> list[str]:
-        return list(self.reader.lines)[-40:] if self.reader else []
+        lines = list(self.reader.lines)[-40:] if self.reader else []
+        return [_PROMPT_RE.sub("", line) for line in lines]
 
     def start(self, target: str, env: dict[str, str]) -> tuple[bool, str]:
         if not self.supported():
@@ -177,7 +181,7 @@ class LiveCapture:
                     break
                 time.sleep(0.1)
             # Start did not confirm: report what metricsctl said, then end it.
-            msg = "; ".join(l for l in self.output() if l and not l.startswith("metrics")) or "start failed"
+            msg = "; ".join(l for l in self.output() if l and not l.startswith("metricsctl:")) or "start failed"
             self._quit(timeout=10)
             return False, msg
         finally:

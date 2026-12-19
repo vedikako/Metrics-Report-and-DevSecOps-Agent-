@@ -280,6 +280,51 @@ def test_only_one_live_capture(app, client, monkeypatch):
         live._lock.release()
 
 
+# Like the real metricsctl, the prompt has no newline, so it is glued to the
+# front of the next line of output.
+_FAKE_METRICSCTL = """
+import os, sys
+session = sys.argv[1]
+print("metricsctl: start [process-name-or-pid], status, stop. Ctrl+C stops capture.", flush=True)
+while True:
+    print("metrics> ", end="", flush=True)
+    line = sys.stdin.readline().strip()
+    if line == "start nope":
+        print("process not found: nope", flush=True)
+    elif line.startswith("start"):
+        print("capturing sessions/x every 1000 ms", flush=True)
+    elif line == "stop":
+        os.makedirs(session, exist_ok=True)
+        print("wrote " + session, flush=True)
+    else:
+        break
+"""
+
+
+def test_live_capture_reads_output_behind_the_prompt(app, client, settings, monkeypatch):
+    monkeypatch.setattr(LiveCapture, "supported", staticmethod(lambda: True))
+    monkeypatch.setattr(runners, "metrics_live", lambda s: ["metricsctl"])
+    session = settings.sessions_dir / "20260101T000000Z"
+
+    def fake(s, argv, *, cwd, env=None):
+        return TreeProcess(
+            [sys.executable, "-c", _FAKE_METRICSCTL, str(session)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+        )
+
+    monkeypatch.setattr(runners, "popen_checked", fake)
+
+    r = client.post("/api/live/start", headers=H, data={"target": "1234"}).get_json()
+    assert r["ok"], r
+    assert "capturing sessions/x every 1000 ms" in r["output"]
+    r = client.post("/api/live/stop", headers=H).get_json()
+    assert r["ok"] and r["session"] == session.name, r
+
+    r = client.post("/api/live/start", headers=H, data={"target": "nope"}).get_json()
+    assert not r["ok"]
+    assert r["message"] == "process not found: nope"
+
+
 def test_live_target_is_validated_before_starting(app, client, monkeypatch):
     monkeypatch.setattr(LiveCapture, "supported", staticmethod(lambda: True))
     r = client.post("/api/live/start", headers=H, data={"target": "x; stop\nquit"})
