@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Guide · Metrics and secagent{% endblock %}
+{% block main %}
+<div class="guide">
+<h1>Guide</h1>
+
+<section class="card" id="start">
+  <p><strong>Metrics</strong> watches a computer, finds unusual behaviour, and explains it in a report.
+  <strong>Secagent</strong> finds known vulnerabilities in a project's libraries, upgrades them on a separate branch, and shows proof of what was fixed.</p>
+  <h2>Is it ready?</h2>
+  <ul class="checks" id="setup-checks"><li class="hint">checking…</li></ul>
+  <h2>New here? Do these two first</h2>
+  <ol>
+    <li>Open <a href="/metrics">Metrics</a> and press <strong>Run demo replay</strong>.</li>
+    <li>Open <a href="/secagent">Secagent</a> and press <strong>Run</strong>.</li>
+  </ol>
+  <p class="hint">Both are offline and safe to repeat. Every run is saved and listed on its page.</p>
+</section>
+
+<section class="card" id="metrics">
+  <h2>Using Metrics</h2>
+
+  <h3>Run the demo</h3>
+  <ol>
+    <li>On <a href="/metrics">Metrics</a>, keep <strong>Explanations</strong> on "mock provider (offline)".</li>
+    <li>Press <strong>Run demo replay</strong>. The new session opens below the list.</li>
+    <li>You should see three anomalies: a memory <strong>leak</strong>, a network <strong>spike</strong>, and an <strong>error burst</strong>.</li>
+  </ol>
+
+  {% if live_supported %}
+  <h3>Watch this computer</h3>
+  <ol>
+    <li>Under <strong>Live capture</strong>, type a program name such as <code>chrome.exe</code> or a process ID. Leave it empty to record only the whole computer. If several programs share the name, use a process ID.</li>
+    <li>Press <strong>Start</strong> and use the computer for at least a minute. Spikes need 15 samples and leaks need 30, at one sample a second.</li>
+    <li>Press <strong>Stop</strong>. The report opens by itself.</li>
+  </ol>
+  <p class="hint">Finding no anomalies is a normal result. It means nothing unusual happened.</p>
+  {% endif %}
+
+  <h3>Use your own CSV</h3>
+  <ol>
+    <li>Choose a CSV. A <code>samples.csv</code> from any folder in <code>sessions/</code> works as it is.</li>
+    <li>If your columns have other names, also choose a replay map that says which is which. Copy <code>config/replay-map.example.json</code> to start.</li>
+    <li>Press <strong>Upload and replay</strong>.</li>
+  </ol>
+
+  <h3>Read the result</h3>
+  <div class="md"><table>
+    <tr><th>Method</th><th>What it means</th><th>Look at</th></tr>
+    <tr><td>leak</td><td>Memory kept climbing and did not come back down</td><td><code>rise_ratio</code>: 4.9 means it ended 4.9 times higher</td></tr>
+    <tr><td>spike</td><td>A sudden jump away from the usual level</td><td><code>median</code> is the usual level, <code>peak_value</code> is the jump</td></tr>
+    <tr><td>error_burst</td><td>Many network errors or dropped packets within 10 seconds</td><td><code>window_sum</code> against <code>threshold</code></td></tr>
+  </table></div>
+  <p>Code finds the anomalies. The AI only explains them, so trust the evidence numbers over the wording.</p>
+</section>
+
+<section class="card" id="secagent">
+  <h2>Using Secagent</h2>
+  <p>Secagent copies a sample project and works only on the copy. It never pushes or merges anything.</p>
+
+  <h3>Four runs worth trying</h3>
+  <div class="md"><table>
+    <tr><th>To see</th><th>Project</th><th>Mode</th><th>Router</th></tr>
+    <tr><td>A normal fix</td><td>vulnerable-app</td><td>auto</td><td>route_order_fix</td></tr>
+    <tr><td>A false AI claim blocked</td><td>vulnerable-app</td><td>auto</td><td>route_false_claim</td></tr>
+    <tr><td>A failed fix undone</td><td>repo-fail-tests</td><td>auto</td><td>route_order_fix</td></tr>
+    <tr><td>You approve or reject</td><td>vulnerable-app</td><td>prompt</td><td>route_order_fix</td></tr>
+  </table></div>
+  <p>In prompt mode the run pauses. Read the planned versions, then press <strong>Approve</strong> or <strong>Reject</strong>.</p>
+
+  <h3>What the choices mean</h3>
+  <ul>
+    <li><strong>Mode</strong>: "auto" edits the copy straight away, "prompt" asks you first.</li>
+    <li><strong>Router</strong>: decides which agent works next. A <em>mock script</em> replays a fixed list of decisions, so the demo is the same every time. <em>Configured LLM</em> lets a real model decide.</li>
+  </ul>
+
+  <h3>Read the result</h3>
+  <div class="md"><table>
+    <tr><th>Verdict</th><th>What it means</th></tr>
+    <tr><td><span class="pill v-FIXED">Proven fixed</span></td><td>A fixed version is on record, and the new version is at or past it</td></tr>
+    <tr><td><span class="pill v-STILL_OPEN">Still open</span></td><td>The data shows the new version is affected, so the change is undone</td></tr>
+    <tr><td><span class="pill v-UNKNOWN">Unknown</span></td><td>The data does not say. Treat it as not fixed</td></tr>
+  </table></div>
+  <ul>
+    <li><strong>Breaking change risk</strong> is how likely the upgrade is to need code changes, judged from the version numbers.</li>
+    <li><strong>AI claims</strong> shows what the AI wrote and whether the evidence supports it. Blocked text is kept out of the report.</li>
+    <li><strong>Rolled back</strong> means the tests failed or a vulnerability remained, so the old versions were restored.</li>
+    <li><strong>Degraded</strong> means the model gave unusable answers twice, so the agents ran in a fixed order instead. It also appears after you press Reject, because the next planned step is no longer allowed.</li>
+  </ul>
+</section>
+
+<section class="card" id="model">
+  <h2>Using a real AI model</h2>
+  <ol>
+    <li>Set up <code>config/llm.json</code> and your key as the README describes, then restart the app from the same terminal.</li>
+    <li>Press <strong>Test LLM</strong> in the Status box. Wait for "ok".</li>
+    <li>On Metrics, set <strong>Explanations</strong> to "configured LLM". On Secagent, set <strong>Router</strong> to "configured LLM".</li>
+  </ol>
+  <p class="hint">With a cloud model, summaries of your metrics and the list of found vulnerabilities are sent to that service.</p>
+</section>
+
+<section class="card" id="problems">
+  <h2>If something goes wrong</h2>
+  <div class="md"><table>
+    <tr><th>You see</th><th>What to do</th></tr>
+    <tr><td>metricsctl: not found</td><td>Build it as the README describes, then restart the app.</td></tr>
+    <tr><td>metricsctl exits with an error at once (Windows)</td><td>Stop the app. Run the <code>$env:Path</code> line from the README, then start it again in that window.</td></tr>
+    <tr><td>Endpoint answers: no</td><td>With Ollama, start Ollama. With a cloud service this can say "no" even when it works, so use <strong>Test LLM</strong>.</td></tr>
+    <tr><td>Test LLM: failed, 401 or 403</td><td>The key is missing or wrong. Set <code>LLM_API_KEY</code> in the terminal, then start the app from it.</td></tr>
+    <tr><td>Test LLM: failed, 404</td><td>Check <code>base_url</code> and <code>model</code> in <code>config/llm.json</code>.</td></tr>
+    <tr><td>Test LLM: failed, 429</td><td>The service's usage limit is reached. Wait, or use the mock provider.</td></tr>
+    <tr><td>"narrative unavailable"</td><td>The model did not answer. The findings are still valid. Press <strong>Re-run analysis</strong> to try again.</td></tr>
+    <tr><td>"a secagent run is already in progress"</td><td>Wait for it to finish, or answer its Approve / Reject question.</td></tr>
+  </table></div>
+</section>
+</div>
+{% endblock %}

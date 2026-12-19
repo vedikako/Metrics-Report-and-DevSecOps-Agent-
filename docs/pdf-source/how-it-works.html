@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>How It Works</title><link rel="stylesheet" href="style.css"></head><body>
+<svg style="position:absolute;width:0;height:0"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d6773"/></marker></defs></svg>
+<h1>How It Works</h1>
+<p class="lead">Metrics Report and DevSecOps Agent: what each part does and the logic behind it. December 2026.</p>
+<ol class="toc">
+<li><a href="#s1">The system at a glance</a></li><li><a href="#s2">metricsctl: from counters to a report</a></li><li><a href="#s3">The three detectors</a></li><li><a href="#s4">How findings are explained</a></li><li><a href="#s5">secagent: the agents and the router</a></li><li><a href="#s6">How a vulnerability is proven fixed</a></li><li><a href="#s7">Checking what the AI says</a></li><li><a href="#s8">Keeping the code safe</a></li><li><a href="#s9">The language model layer</a></li><li><a href="#s10">The web app</a></li><li><a href="#s11">Settings and files</a></li><li><a href="#s12">Limits</a></li></ol>
+
+<h2 id="s1">1. The system at a glance</h2>
+<p>The project answers two problem statements with two independent tools. A local web page runs both.</p>
+<ul>
+<li><b>metricsctl</b>, written in C11, records CPU, memory, disk and network counters. It finds unusual behaviour and writes a report with charts.</li>
+<li><b>secagent</b>, written in Python with LangGraph, finds known vulnerabilities and risky licenses in a project's dependencies. It upgrades the versions on a separate git branch, tests the result, and undoes the change if it fails.</li>
+<li><b>webapp</b>, written in Python with Flask, is a page at <code>127.0.0.1:5000</code> that starts the tools and shows their results.</li>
+</ul>
+<figure><svg viewBox="0 0 700 235">
+<rect class="k" x="270" y="8" width="160" height="46" rx="6"/><text x="350" y="28">Web app</text><text class="s" x="350" y="45">Flask, this computer only</text>
+<rect class="b" x="60" y="95" width="210" height="50" rx="6"/><text x="165" y="116">metricsctl</text><text class="s" x="165" y="134">C11: collect, detect, report</text>
+<rect class="b" x="430" y="95" width="210" height="50" rx="6"/><text x="535" y="116">secagent</text><text class="s" x="535" y="134">Python: scan, fix, verify</text>
+<rect class="w" x="275" y="180" width="150" height="46" rx="6"/><text x="350" y="200">Language model</text><text class="s" x="350" y="217">mock, local or cloud</text>
+<text class="s" x="110" y="196">sessions/</text><text class="s" x="110" y="212">reports and samples</text><text class="s" x="590" y="196">runs/</text><text class="s" x="590" y="212">reports and state</text>
+<path class="l" d="M270 40L175 93"/><path class="l" d="M430 40L525 93"/><path class="l" d="M110 147V182"/><path class="l" d="M590 147V182"/><path class="l" d="M215 147L273 192"/><path class="l" d="M485 147L427 192"/>
+</svg><figcaption>The tools share model settings and prompt files, but no code. Either works without the other.</figcaption></figure>
+<p>One rule shapes everything: <b>code decides the facts, and the model only chooses the next step or writes wording</b>. Anomaly scores, vulnerability IDs, versions and verdicts never come from a model. If the model fails, the facts are still reported.</p>
+
+<h2 id="s2">2. metricsctl: from counters to a report</h2>
+<ol>
+<li><b>Collect.</b> Once a second it reads the operating system's own counters: Windows APIs such as <code>GlobalMemoryStatusEx</code> and <code>GetIfTable2</code>, or <code>/proc</code> on Linux. It can also follow one program by name or process ID.</li>
+<li><b>Convert to rates.</b> Many counters only grow, such as total bytes received. The tool subtracts the previous reading and divides by the elapsed time. If a counter goes down, it has wrapped or been reset, so that cell is left blank instead of showing a false negative rate.</li>
+<li><b>Store.</b> Each reading is a row in <code>samples.csv</code>. A counter that cannot be read is a blank cell, never zero, because zero would claim "no traffic".</li>
+<li><b>Detect.</b> When capture stops, three detectors run over the whole session.</li>
+<li><b>Summarise.</b> The tool writes <code>summary.json</code>, at most about 6 KB, with totals and findings. Only this summary goes to the model, never the raw samples.</li>
+<li><b>Explain and report.</b> The model's explanation is placed beside the evidence in <code>report.md</code> and <code>report.html</code>. The HTML file holds its own SVG charts and needs no internet.</li>
+</ol>
+<p><b>Replay</b> feeds a saved CSV through the same steps from detection on, so the demo gives the same findings every time. A small JSON map can rename the columns and convert the units of someone else's CSV.</p>
+
+<h2 id="s3">3. The three detectors</h2>
+<p>All three are plain statistics. The same input always gives the same result. The numbers below are the defaults in <code>config/metrics.json</code>, except where marked.</p>
+<h3>Spike: a sudden jump</h3>
+<p>For each sample, the detector takes a window of up to 60 recent samples (at least 15) and measures how far the newest value is from the usual one:</p>
+<pre>score = 0.6745 × (value − median) / scale
+scale = the largest of: MAD, 1% of the median, a minimum set per metric</pre>
+<p>MAD is the median distance from the median. Medians are used because one huge value barely moves them, while it would distort an average. A sample is flagged when the score is at least 3 in either direction <b>and</b> the change is big enough to matter: 1 MB/s for network, 10 MB/s for disk, 20 points for CPU, 3 points for memory. The minimum scale stops a flat, quiet series from turning tiny changes into huge scores. Flagged samples no more than 10 samples apart become one event.</p>
+<h3>Leak: memory that climbs and stays up</h3>
+<p>At least 30 memory samples are needed, and all of these must be true. Apart from the 30-sample minimum, these limits are fixed in the code.</p>
+<ul>
+<li>The fitted straight line slopes upward.</li>
+<li>The median of the last five samples is at least 1.25 times the median of the first five.</li>
+<li>The Spearman rank correlation with time is at least 0.75, so memory rises steadily and not in one jump.</li>
+<li>The last value is at least 90% of the highest value.</li>
+<li>Memory never falls by more than 10% of its total range.</li>
+</ul>
+<p>Each rule removes a false alarm. For example, a program that loads a big file and then frees it rises, but fails the last two rules.</p>
+<h3>Error burst: many network errors together</h3>
+<p>The detector adds up receive and send errors and dropped packets over 10 seconds. More than 20 is a finding.</p>
+<h3>What gets reported</h3>
+<p>At most 10 findings are kept, starting with the strongest one for each metric, so one noisy metric cannot hide the others. The report says how many were left out. The bundled demo is built to contain exactly three:</p>
+<table><thead><tr><th>ID</th><th>Finding</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>A001</td><td>Leak in process 4242</td><td>Memory rose from 20 MB to 100 MB, 4.94 times higher</td></tr>
+<tr><td>A002</td><td>Spike in received network data</td><td>Usual level 0.1 MB/s, peak 50.2 MB/s</td></tr>
+<tr><td>A003</td><td>Error burst</td><td>25 errors and drops, above the limit of 20</td></tr></tbody></table>
+
+<h2 id="s4">4. How findings are explained</h2>
+<p>The model receives the summary and must return JSON with an explanation, a severity and a recommendation for each finding ID. The program then checks the reply:</p>
+<ul>
+<li>An explanation for an ID the detectors did not produce is dropped, so the model cannot add findings.</li>
+<li>Severity must be <code>info</code>, <code>warning</code> or <code>high</code>.</li>
+<li>Invalid JSON gets one retry that includes the error.</li>
+<li>If there is still no valid answer, the report says "narrative unavailable" and keeps all the evidence.</li>
+</ul>
+<p>The wording itself is not fact-checked here, which is why the evidence is always printed next to it.</p>
+
+<h2 id="s5">5. secagent: the agents and the router</h2>
+<p>secagent is a team of seven agents. Each has a name, a one-sentence description and one job.</p>
+<table><thead><tr><th>Agent</th><th>Job</th><th>May run only when</th></tr></thead><tbody>
+<tr><td>sbom</td><td>Lists libraries and versions from <code>requirements.txt</code>, <code>package.json</code>, <code>openssl.version</code> and <code>pom.xml</code></td><td>Any time</td></tr>
+<tr><td>vuln</td><td>Looks up each version in the local vulnerability data</td><td>The library list exists</td></tr>
+<tr><td>license</td><td>Marks each license allow, deny or unknown</td><td>The library list exists</td></tr>
+<tr><td>remediate</td><td>Chooses the upgrade with the best evidence</td><td>Vulnerabilities were found</td></tr>
+<tr><td>upgrade</td><td>Edits the versions on a new git branch</td><td>A plan exists and is approved</td></tr>
+<tr><td>verify</td><td>Runs the tests, gives each CVE a verdict, and undoes a bad change</td><td>An upgrade was made</td></tr>
+<tr><td>report</td><td>Writes <code>report.md</code></td><td>There is something to report</td></tr></tbody></table>
+<figure><svg viewBox="0 0 700 235">
+<rect class="w" x="265" y="20" width="170" height="54" rx="6"/><text x="350" y="43">Router</text><text class="s" x="350" y="61">model picks the next agent</text>
+<rect class="k" x="265" y="108" width="170" height="44" rx="6"/><text x="350" y="127">Policy check</text><text class="s" x="350" y="143">plain code, can refuse</text>
+<rect class="b" x="20" y="184" width="660" height="40" rx="6"/><text x="350" y="209">sbom  ·  vuln  ·  license  ·  remediate  ·  upgrade  ·  verify  ·  report</text>
+<path class="l" d="M350 76V106"/><path class="l" d="M350 154V182"/><path class="l" d="M100 184V47H263"/><text class="s" x="172" y="38">result goes back</text>
+<rect class="b" x="535" y="20" width="145" height="54" rx="6"/><text x="607" y="43">Fixed safe order</text><text class="s" x="607" y="61">after two failures</text><path class="l" d="M437 47H533"/>
+</svg><figcaption>No agent calls another agent. Every step goes back through the router.</figcaption></figure>
+<p>The router sends the model the agent descriptions and a short summary of progress. The model answers with the next agent and a reason. Code then checks that the agent exists and that its conditions are met. The model chooses the order, but it cannot skip a safety step.</p>
+<p>A run stops after 12 agent steps at most. If the router gives two unusable answers in a row, the run switches to the fixed order shown in the table and the report is marked <b>degraded</b>. This also happens when a person rejects the upgrade and the router keeps asking for a step that needs it. Each agent can write only its own part of <code>state.json</code>. That file records every step, reason and result.</p>
+
+<h2 id="s6">6. How a vulnerability is proven fixed</h2>
+<p>A CVE is a public ID for a known vulnerability. After an upgrade, code gives each CVE one of three verdicts:</p>
+<table><thead><tr><th>Verdict</th><th>Given when</th><th>Result</th></tr></thead><tbody>
+<tr><td><b>FIXED</b></td><td>A fixed version is on record, and the new version is at or past it</td><td>Counted as proven</td></tr>
+<tr><td><b>STILL_OPEN</b></td><td>The version did not change, the data lists the CVE for the new version, or the new version is older than the first fix</td><td>The change is rolled back</td></tr>
+<tr><td><b>UNKNOWN</b></td><td>No fix is on record, or the versions cannot be compared safely</td><td>Kept, but reported as not proven</td></tr></tbody></table>
+<p><b>Missing data never counts as safe.</b> If a CVE has fixes on several release lines and the new version falls between them, the verdict is also UNKNOWN.</p>
+<h3>Choosing the version</h3>
+<p>Candidates come only from fixed versions in the vulnerability data and the project's <code>good-versions.json</code>. The tool prefers, in order: fewest CVEs still open, fewest unknown, the version the project suggests, and the smallest jump. It never downgrades. The report also rates the <b>breaking change risk</b> from the version numbers: a new major version is "likely", a new minor version is usually "possible", and a patch is "low".</p>
+<h3>Result on the sample project</h3>
+<table><thead><tr><th>Library</th><th>Change</th><th>CVEs</th><th>Proven fixed</th><th>Unknown</th><th>Risk</th></tr></thead><tbody>
+<tr><td>requests</td><td>2.19.1 → 2.33.0</td><td>5</td><td>5</td><td>0</td><td>possible</td></tr>
+<tr><td>lodash</td><td>4.17.15 → 4.18.0</td><td>5</td><td>5</td><td>0</td><td>possible</td></tr>
+<tr><td>openssl</td><td>1.0.1f → 3.5.10</td><td>29</td><td>1</td><td>28</td><td>likely</td></tr>
+<tr><td><b>Total</b></td><td></td><td><b>39</b></td><td><b>11</b></td><td><b>28</b></td><td></td></tr></tbody></table>
+<p>The project's own file suggested requests 2.32.4 and lodash 4.17.21. The data shows these leave three CVEs open, so the tool chose newer versions and the report says why. The 28 unknown OpenSSL CVEs have no fixed version in the stored data. They may well be fixed in 3.5.10, but the tool does not claim what it cannot show.</p>
+<p>A fourth library, gnureadline, has no known CVE but uses the GPL-3.0 license. It is marked <b>deny</b> because that license is a problem for a proprietary product. The tool flags it and does not replace it.</p>
+
+<h2 id="s7">7. Checking what the AI says</h2>
+<p>A model may write two short texts: the reason for the upgrades and a summary of the run. Before either one appears in the report, code compares it with the verdicts. Text is blocked if it:</p>
+<ul><li>names a CVE or version that is not in the evidence;</li><li>gives a number of fixed CVEs that does not match;</li><li>claims everything is fixed, or nothing is left, when that is not proven.</li></ul>
+<p>Blocked text is left out and the report lists the reasons. The original is kept in <code>state.json</code>. The <code>route_false_claim</code> demo shows this with a scripted reply that says "All 39 vulnerabilities are fixed".</p>
+<div class="note">The check looks for text patterns. It catches common false claims, not every possible one. The verdict table is the part to rely on.</div>
+
+<h2 id="s8">8. Keeping the code safe</h2>
+<ul>
+<li><b>Works on a copy.</b> The sample is copied to <code>runs/&lt;id&gt;/workdir</code> with its own git repository. secagent refuses to run on this project's own repository, on a folder inside another repository, or where there are uncommitted changes.</li>
+<li><b>Changes versions only.</b> It edits version numbers in the four allowed files and nothing else.</li>
+<li><b>Never publishes.</b> Git push, merge, clean and global settings are refused in code. A person reviews the branch.</li>
+<li><b>Can undo.</b> The starting commit is recorded. If the tests fail or a CVE is still open, the branch is reset to it.</li>
+<li><b>Can ask first.</b> In prompt mode nothing is edited until someone approves.</li>
+<li><b>No model commands.</b> The test command comes from the project's file, never from a model. Programs are started with fixed argument lists, not through a shell.</li>
+</ul>
+
+<h2 id="s9">9. The language model layer</h2>
+<p>Both tools use the OpenAI-style chat format, so a local Ollama model and a cloud service such as Gemini differ only in address, model name and key. The C and Python clients follow the same rules: temperature 0, a 60-second limit, one retry, and removal of the code fences some models put around JSON.</p>
+<p>The <b>mock provider</b> returns stored answers without any network. It makes tests and demos repeatable, and its text is labelled "mock provider, not an LLM". Calls are logged to <code>sessions/llm.jsonl</code> with keys removed.</p>
+
+<h2 id="s10">10. The web app</h2>
+<p>The page starts the same command-line programs a person would and shows the files they write. The logic stays in the tools, so the page and the command line give the same results.</p>
+<table><thead><tr><th>Risk</th><th>Protection</th></tr></thead><tbody>
+<tr><td>Access from another computer</td><td>Listens on <code>127.0.0.1</code> only, with no option to change it</td></tr>
+<tr><td>Another website sending commands</td><td>Checks the Host and Origin of requests that change something</td></tr>
+<tr><td>Running unexpected programs</td><td>Accepts only a fixed list of command shapes</td></tr>
+<tr><td>Harmful uploads</td><td>20 MB limit, content checks, and file names chosen by the server</td></tr>
+<tr><td>Reading other files</td><td>Serves named report files from <code>sessions/</code> and <code>runs/</code> only</td></tr>
+<tr><td>Scripts inside a report</td><td>Shown in a sandboxed frame with scripts disabled</td></tr>
+<tr><td>A program that hangs</td><td>Time limits that also stop any child processes</td></tr>
+<tr><td>Leaking a key</td><td>The status panel never shows it</td></tr></tbody></table>
+
+<h2 id="s11">11. Settings and files</h2>
+<table><thead><tr><th>Path</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>config/llm.json</code></td><td>Model address and name. Private, never committed. Copy it from <code>llm.json.example</code>.</td></tr>
+<tr><td><code>config/metrics.json</code></td><td>Detector limits</td></tr>
+<tr><td><code>config/policy.json</code></td><td>Denied licenses, allowed files, step limit, live vulnerability lookup</td></tr>
+<tr><td><code>shared/prompts/</code></td><td>The text sent to the model</td></tr>
+<tr><td><code>modules/secagent/data/</code></td><td>Stored vulnerability and license data</td></tr>
+<tr><td><code>sessions/&lt;id&gt;/</code></td><td>Output of one metrics session</td></tr>
+<tr><td><code>runs/&lt;id&gt;/</code></td><td>Output of one secagent run: report, state and the edited copy</td></tr></tbody></table>
+<p>Environment variables override the file: <code>LLM_PROVIDER</code>, <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code> and <code>LLM_API_KEY</code>. For secagent, <code>SECAGENT_LLM</code> takes priority over <code>LLM_PROVIDER</code>.</p>
+
+<h2 id="s12">12. Limits</h2>
+<ul>
+<li>secagent reads dependency files, not source code, and only the four file types listed.</li>
+<li>Verification compares version numbers with stored data. It does not install packages, rebuild the project or compile OpenSSL.</li>
+<li>The vulnerability data covers only the sample's library versions and was collected in December 2026. It is known to be incomplete: CVE-2016-8610 in OpenSSL is missing, for example. A live lookup (OSV) exists but is off by default.</li>
+<li>The new versions have no stored data of their own, so newer CVEs in them are not checked. The report says so.</li>
+<li>The web page runs the two bundled sample projects. Other projects need the command line.</li>
+<li>Live capture in the web page works on Windows only.</li>
+</ul>
+</body></html>

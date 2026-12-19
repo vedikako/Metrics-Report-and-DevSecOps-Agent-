@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Design and Decisions</title><link rel="stylesheet" href="style.css"></head><body>
+<h1>Design and Decisions</h1>
+<p class="lead">Metrics Report and DevSecOps Agent: how the project was built, and why it is the way it is. December 2026.</p>
+<ol class="toc">
+<li><a href="#s1">The task and the approach</a></li><li><a href="#s2">How it was built, step by step</a></li><li><a href="#s3">Decisions: overall design</a></li><li><a href="#s4">Decisions: metricsctl</a></li><li><a href="#s5">Decisions: secagent</a></li><li><a href="#s6">Decisions: proof and AI checking</a></li><li><a href="#s7">Decisions: language model</a></li><li><a href="#s8">Decisions: web app</a></li><li><a href="#s9">What changed from the plan</a></li><li><a href="#s10">Problems found and fixed</a></li><li><a href="#s11">How it is tested</a></li><li><a href="#s12">Known gaps and next steps</a></li></ol>
+
+<h2 id="s1">1. The task and the approach</h2>
+<p>There were two problem statements: a tool that records system metrics and reports unusual behaviour, and an agent that finds and fixes vulnerable dependencies. Both are kept in one repository as separate modules.</p>
+<p>The approach was set before any code was written: <b>ordinary code finds the facts, and the language model explains them or picks the next step</b>. A model can be wrong, slow or unavailable, so nothing that must be correct depends on it.</p>
+<p>Work was split into phases that each ended in something that could be shown and tested. The written plan budgeted 17 working days, including a 30% buffer, and named in advance what would be cut first if time ran short.</p>
+
+<h2 id="s2">2. How it was built, step by step</h2>
+<p>Dates are from the git history.</p>
+<table><thead><tr><th>Date</th><th>Step</th><th>What was added</th></tr></thead><tbody>
+<tr><td>14 Dec</td><td>Phase 0: skeleton</td><td>CMake project, settings loader, model client with a mock provider and one retry</td></tr>
+<tr><td>14–15 Dec</td><td>Phase 1: live capture</td><td>Windows and Linux collectors, CSV storage, first HTML report, and a check of which Windows counters work without administrator rights</td></tr>
+<tr><td>16 Dec</td><td>Phase 2: detection</td><td>Three detectors, the summary, checked explanations, and full reports</td></tr>
+<tr><td>16 Dec</td><td>Language checkpoint</td><td>A written review of working in C, which moved secagent to Python</td></tr>
+<tr><td>16 Dec</td><td>Phase 4: scanning</td><td>Agent registry, router, policy checks, library list, vulnerability and license checks</td></tr>
+<tr><td>17 Dec</td><td>Phase 5: fixing</td><td>Upgrade on a branch, verification, rollback, approval mode</td></tr>
+<tr><td>17 Dec</td><td>Phase 6: automation</td><td>GitHub Actions checks, README, demo script</td></tr>
+<tr><td>18 Dec</td><td>Web app and live model support</td><td>Local web page for both tools, and a fix for models that wrap JSON in code fences</td></tr>
+<tr><td>19 Dec</td><td>Proof-based fixes</td><td>A verdict with evidence for each CVE, smarter version choice, and blocking of false AI claims</td></tr>
+<tr><td>19 Dec</td><td>Review fixes</td><td>OpenSSL license, target version and the missing Heartbleed entry corrected after a colleague's review</td></tr></tbody></table>
+<p>Phase 3 added replay of saved CSV files and a reference result to test against. The last three steps were each developed on a branch and merged through a pull request with automatic checks.</p>
+
+<h2 id="s3">3. Decisions: overall design</h2>
+<table><thead><tr><th style="width:29%">Decision</th><th style="width:39%">Why</th><th>Alternative, or the cost</th></tr></thead><tbody>
+<tr><td>One repository, separate modules</td><td>One place to build, test and present, while each tool stays usable alone</td><td>Two repositories would duplicate settings and automation</td></tr>
+<tr><td>Facts from code, wording from the model</td><td>Results can be repeated and tested, and survive a model failure</td><td>Letting the model judge anomalies or CVEs is simpler, but it can invent them</td></tr>
+<tr><td>C11 for metrics</td><td>The assignment preferred C, and it has direct access to system counters</td><td>No pandas or scikit-learn, so statistics and charts were written by hand</td></tr>
+<tr><td>Python for secagent</td><td>The checkpoint found JSON, HTTP and process handling slow and error-prone in C. The rest was estimated at 12 days in C against 8.5 in Python</td><td>Two languages to set up, and a second model client</td></tr>
+<tr><td>The tools share settings and prompts, not code</td><td>Either can change or fail without affecting the other</td><td>The model rules exist twice, in C and in Python</td></tr>
+<tr><td>Few dependencies</td><td>Easier to install and check. C uses libcurl and cJSON; Python uses LangGraph, httpx and Flask</td><td>More code of our own, such as the SVG charts</td></tr>
+<tr><td>Files instead of a database</td><td>Every run can be opened, compared and attached to an email</td><td>Not suited to very long histories</td></tr>
+<tr><td>Windows and Linux</td><td>Windows is the demo machine, and Linux runs the automatic checks</td><td>macOS was left out</td></tr></tbody></table>
+
+<h2 id="s4">4. Decisions: metricsctl</h2>
+<table><thead><tr><th style="width:29%">Decision</th><th style="width:39%">Why</th><th>Alternative, or the cost</th></tr></thead><tbody>
+<tr><td>Type <code>start</code> and <code>stop</code></td><td>Simple to show, and needs no background service</td><td>It must stay open while recording</td></tr>
+<tr><td>Read system APIs directly</td><td>Only a small set of counters is needed</td><td>Bundling a psutil-style library was unnecessary</td></tr>
+<tr><td>A blank for missing data, never zero</td><td>Zero would claim "no traffic" when the truth is "not known"</td><td>Every later step must handle blanks</td></tr>
+<tr><td>A blank when a counter goes down</td><td>It wrapped or was reset, so any rate would be false</td><td>One sample is lost</td></tr>
+<tr><td>No administrator rights needed</td><td>Anyone can run it. The counters were tested as a normal user and the results written down</td><td>Network use per program is not recorded</td></tr>
+<tr><td>CSV for samples</td><td>Opens anywhere and doubles as the replay format</td><td>Larger than a binary format</td></tr>
+<tr><td>Detect after capture, not during</td><td>Leaks need the whole session, and the code stays simple</td><td>No live alerts</td></tr>
+<tr><td>Median and MAD for spikes</td><td>One extreme value does not hide itself by shifting the average</td><td>Needs 15 samples before it can judge</td></tr>
+<tr><td>Minimum sizes for a spike</td><td>Quiet series produced high scores for changes nobody would care about</td><td>Small real spikes are not reported</td></tr>
+<tr><td>Several rules for a leak</td><td>One rule alone confuses normal loading with a leak</td><td>Leaks with large dips can be missed</td></tr>
+<tr><td>Merge nearby flags and keep 10</td><td>A 10-second spike is one event, and the report stays readable</td><td>The rest are counted, not listed</td></tr>
+<tr><td>Send the model a summary only</td><td>Smaller, faster, and less data leaves the computer</td><td>The model cannot see details</td></tr>
+<tr><td>Evidence beside each explanation</td><td>The reader can check the wording at a glance</td><td>Longer reports</td></tr>
+<tr><td>HTML with built-in SVG</td><td>One file that opens offline</td><td>Charts are simple and not interactive</td></tr>
+<tr><td>Replay mode</td><td>The same demo every time, and a fixed result to test against</td><td>Needs a prepared CSV</td></tr></tbody></table>
+
+<h2 id="s5">5. Decisions: secagent</h2>
+<table><thead><tr><th style="width:29%">Decision</th><th style="width:39%">Why</th><th>Alternative, or the cost</th></tr></thead><tbody>
+<tr><td>A router picks agents from their descriptions</td><td>The task asks for agents chosen by what they do, and new agents can be registered easily</td><td>A fixed pipeline is simpler but makes no choices</td></tr>
+<tr><td>LangGraph</td><td>Fits a small loop: router, agent, back to router</td><td>CrewAI made it hard to allow only registered agents. The OpenAI and Google kits assume their own model APIs</td></tr>
+<tr><td>No links between agents</td><td>Every step passes the same checks</td><td>One router call per step</td></tr>
+<tr><td>Rules in code, not in the prompt</td><td>A model can ignore a prompt but cannot pass a failed check</td><td>Rules must be kept up to date in code</td></tr>
+<tr><td>Fixed order after two failures</td><td>A weak model still ends with a useful report, and the report says it happened</td><td>That run is not model-driven</td></tr>
+<tr><td>At most 12 steps</td><td>A confused model cannot loop forever</td><td>A longer workflow would need a higher limit</td></tr>
+<tr><td>Each agent writes only its own result</td><td>One agent cannot overwrite another's findings</td><td>A little more checking code</td></tr>
+<tr><td>Stored vulnerability data</td><td>Works offline and gives the same result each time</td><td>It ages and covers only the sample. Live OSV lookup is optional. The large NVD service was avoided because of its request limits</td></tr>
+<tr><td>Change version numbers only</td><td>A small, reviewable change</td><td>Code that breaks with the new version needs a person</td></tr>
+<tr><td>Do not install or compile</td><td>Fast, safe and possible anywhere</td><td>Proof is based on version data, and every report says so in its first line</td></tr>
+<tr><td>Work on a copy and refuse this repository</td><td>A mistake cannot damage real work</td><td>An extra copy step, done automatically</td></tr>
+<tr><td>Never push or merge</td><td>A person stays responsible for the change</td><td>The last step is manual</td></tr>
+<tr><td>Automatic, approval and CI modes</td><td>Automatic suits the copy, approval suits careful use, and CI suits automation</td><td>More paths to test</td></tr>
+<tr><td>Deny GPL-2.0, GPL-3.0, AGPL-3.0 and SSPL-1.0</td><td>They can require a proprietary product to share its source</td><td>The list is a setting, not legal advice</td></tr></tbody></table>
+
+<h2 id="s6">6. Decisions: proof and AI checking</h2>
+<p>This is the main feature beyond the original plan. The first version reported "remaining CVEs: none" when it simply had no data about the new version. That led to the rule that every fix must be proven.</p>
+<table><thead><tr><th style="width:29%">Decision</th><th style="width:39%">Why</th><th>Alternative, or the cost</th></tr></thead><tbody>
+<tr><td>Three verdicts, not two</td><td>"Unknown" is the honest answer when data is missing</td><td>The result looks less impressive: 11 proven of 39</td></tr>
+<tr><td>Show evidence for every verdict</td><td>A reviewer can check each claim</td><td>A long table</td></tr>
+<tr><td>Roll back on "still open", not on "unknown"</td><td>A known failure should be undone. Undoing for missing data would block nearly every upgrade</td><td>Someone must look at the unknowns</td></tr>
+<tr><td>Choose the version with the best evidence</td><td>The project's suggested versions left three CVEs open</td><td>Sometimes a bigger jump than suggested</td></tr>
+<tr><td>Refuse to guess version order</td><td>Suffixes such as "rc" or vendor builds are easy to rank wrongly</td><td>More unknowns. OpenSSL letters (1.0.1f, 1.0.1g) are handled specially</td></tr>
+<tr><td>Rate the breaking change risk</td><td>Reviewers need to know the cost of an upgrade</td><td>Judged from version numbers only</td></tr>
+<tr><td>Block AI text that contradicts the evidence</td><td>A confident false summary is the most harmful mistake in a security report</td><td>Asking a second model to judge would add another thing that can be wrong</td></tr>
+<tr><td>Block when in doubt</td><td>The facts are in the table, so losing a sentence costs little</td><td>Some accurate text may be blocked</td></tr>
+<tr><td>Keep blocked text in the state file</td><td>The decision can be reviewed later</td><td>None of note</td></tr></tbody></table>
+
+<h2 id="s7">7. Decisions: language model</h2>
+<table><thead><tr><th style="width:29%">Decision</th><th style="width:39%">Why</th><th>Alternative, or the cost</th></tr></thead><tbody>
+<tr><td>OpenAI-style chat format</td><td>Ollama, Gemini and others accept it, so changing service is a setting</td><td>Special features of one service are not used</td></tr>
+<tr><td>Local Ollama as the default</td><td>Free and private</td><td>Small models need more retries</td></tr>
+<tr><td>A mock provider for tests and demos</td><td>No key, no cost, no network, and the same result each time</td><td>It does not show real model quality, so its text is labelled</td></tr>
+<tr><td>Temperature 0, one retry, 60-second limit</td><td>Steady answers and a bounded wait</td><td>Less varied wording</td></tr>
+<tr><td>Remove code fences before reading JSON</td><td>Some models add them even when told not to</td><td>None of note</td></tr>
+<tr><td>Keys in environment variables</td><td>They cannot be committed by accident. The settings file is also ignored by git</td><td>Must be set in each terminal</td></tr></tbody></table>
+
+<h2 id="s8">8. Decisions: web app</h2>
+<table><thead><tr><th style="width:29%">Decision</th><th style="width:39%">Why</th><th>Alternative, or the cost</th></tr></thead><tbody>
+<tr><td>Run the existing programs</td><td>One version of the logic, so the page cannot disagree with the command line</td><td>The page must read their output files</td></tr>
+<tr><td>Flask with plain JavaScript</td><td>Small, with no build step</td><td>No ready-made components</td></tr>
+<tr><td>This computer only, no login</td><td>The page can start programs, so it should not be reachable from a network</td><td>It cannot be shared as a website</td></tr>
+<tr><td>A fixed list of commands</td><td>Nothing typed in the browser can become a command</td><td>Only the two sample projects can be chosen</td></tr>
+<tr><td>Guide tab and help panels</td><td>A new user can succeed without reading the README</td><td>They must be updated with the page</td></tr></tbody></table>
+
+<h2 id="s9">9. What changed from the plan</h2>
+<table><thead><tr><th style="width:29%">Planned</th><th style="width:39%">What was done</th><th>Reason</th></tr></thead><tbody>
+<tr><td>Isolation Forest, a fourth detector</td><td>Cut</td><td>It was the first item on the plan's cut list. The three simple detectors cover the demo and are easier to explain</td></tr>
+<tr><td>Leak rule: 75% of steps must rise</td><td>Rank correlation of at least 0.75, with medians at both ends</td><td>Real memory readings wobble, so counting steps is fragile</td></tr>
+<tr><td>No minimum size for spikes</td><td>A minimum size per metric</td><td>Quiet computers produced false alarms</td></tr>
+<tr><td>Use versions from <code>good-versions.json</code></td><td>Treat that file as a suggestion</td><td>The data showed two of its versions left CVEs open</td></tr>
+<tr><td>Zero CVEs remaining on the sample</td><td>11 proven fixed and 28 unknown</td><td>The earlier "zero" could not be proven</td></tr>
+<tr><td>Command line only</td><td>Added a web app</td><td>Easier to use and present</td></tr>
+<tr><td>OpenSSL 1.1.1w as the target</td><td>3.5.10</td><td>1.1.1 has had no public support since September 2023. 3.5 is supported until April 2030</td></tr></tbody></table>
+
+<h2 id="s10">10. Problems found and fixed</h2>
+<h3>A false "all clear"</h3>
+<p><b>Problem:</b> the report said no CVEs remained because the stored data had no entry for the new version. <b>Fix:</b> a missing entry now gives UNKNOWN, and the report lists versions that were not checked.</p>
+<h3>Real model runs fell back to the fixed order</h3>
+<p><b>Problem:</b> a run with Gemini was marked degraded, most likely because the model wrapped its JSON in a code fence. <b>Fix:</b> the fence is removed first. A later Gemini run completed all seven steps normally.</p>
+<h3>Errors in the OpenSSL sample data</h3>
+<p><b>Problem:</b> a review found the wrong license for 1.0.1f, an unsupported target version, and no Heartbleed entry. <b>Fix:</b> all three were corrected and tests were added. Heartbleed (CVE-2014-0160) was added by hand because the database query does not return it. Its fixed version, 1.0.1g, comes from the advisory text.</p>
+<h3>The web app would not start on Windows</h3>
+<p><b>Problem:</b> the C compiler's folder contains its own Python, which was used by mistake. <b>Fix:</b> the README starts the app with the full path to the right Python.</p>
+
+<h2 id="s11">11. How it is tested</h2>
+<p>No test uses the internet or a real model. On 19 December 2026 all 203 tests passed on Windows.</p>
+<table><thead><tr><th>Area</th><th>Tests</th><th>Examples</th></tr></thead><tbody>
+<tr><td>metricsctl</td><td>8 programs</td><td>Detectors, counter resets, replay against a fixed result, model retry</td></tr>
+<tr><td>secagent</td><td>106</td><td>Verdicts, version choice, false claims, rollback, refusing this repository, different agent orders</td></tr>
+<tr><td>Web app</td><td>89</td><td>Command list, cross-site requests, uploads, file access, full runs of both tools</td></tr></tbody></table>
+<p>To run them on Windows, first install the test tool and build everything:</p>
+<pre>$py = "$PWD\modules\secagent\.venv\Scripts\python.exe"
+&amp; $py -m pip install pytest
+$env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
+cmake --build C:\build\incedo
+ctest --test-dir C:\build\incedo --output-on-failure
+$env:SECAGENT_LLM = "mock"; $env:LLM_PROVIDER = "mock"
+&amp; $py -m pytest modules\secagent
+&amp; $py -m pytest modules\webapp</pre>
+<p>GitHub Actions runs the same suites on Linux for every push and pull request. It also runs the demos and checks that the false AI claim is blocked.</p>
+
+<h2 id="s12">12. Known gaps and next steps</h2>
+<ul>
+<li><b>Widen the vulnerability data.</b> Turn on live lookup for more libraries, and add fixed versions for the 28 unknown OpenSSL entries.</li>
+<li><b>Check the new versions too</b>, so that newer CVEs in them are found.</li>
+<li><b>Install and test for real</b> in an isolated environment, for stronger proof than version numbers.</li>
+<li><b>Let the web page open other projects</b>, with the same safety checks.</li>
+<li><b>Test more models.</b> Live runs so far used Gemini. The last one was before the OpenSSL data correction.</li>
+</ul>
+</body></html>

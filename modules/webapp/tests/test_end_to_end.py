@@ -6,7 +6,7 @@ from conftest import H, wait_run
 
 
 def test_pages_render(client):
-    for url in ("/", "/metrics", "/secagent", "/how-it-works"):
+    for url in ("/", "/guide", "/metrics", "/secagent", "/how-it-works"):
         r = client.get(url)
         assert r.status_code == 200, url
         assert b"Verification is a re-scan" in r.data  # limits banner on every page
@@ -111,3 +111,13 @@ def test_approve_when_not_waiting_is_refused(client):
     wait_run(client, run_id)
     r = client.post(f"/api/secagent/runs/{run_id}/approve", headers=H, data={"decision": "approve"})
     assert r.status_code == 409
+
+
+def test_guide_matches_the_choices_on_the_pages(client):
+    guide = client.get("/guide").get_data(as_text=True)
+    for name in ("vulnerable-app", "repo-fail-tests", "route_order_fix", "route_false_claim"):
+        assert name in guide
+        assert name in client.get("/secagent").get_data(as_text=True)
+    for page in ("metrics", "secagent"):
+        assert f'id="{page}"' in guide
+        assert f'href="/guide#{page}"' in client.get(f"/{page}").get_data(as_text=True)
