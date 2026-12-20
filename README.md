@@ -13,9 +13,113 @@ Two tools and a local web page that runs both:
 - **metricsctl** records computer metrics, finds anomalies, and writes a report.
 - **secagent** finds known vulnerabilities in a project's dependencies, upgrades them on a separate git branch, and proves what was fixed.
 
-Run every command from the repository root.
+To start the app, go to [Run it on Windows](#run-it-on-windows) or [Run it on Linux](#run-it-on-linux).
 
-## Windows
+## Architecture
+
+The web page starts each tool as a separate program and shows the files it writes. The two tools do not depend on each other, and each also works from the command line. An AI model is optional: built-in mock answers replace it for offline demos.
+
+```mermaid
+flowchart TB
+    user(["You, in a browser"]) --> web["Web app<br/>Python, Flask<br/>this computer only"]
+    web -->|starts| metrics["metricsctl<br/>C11"]
+    web -->|starts| agent["secagent<br/>Python, LangGraph"]
+    sample[("Sample project<br/>and local CVE data")] --> agent
+    os[("Windows or Linux counters<br/>or a CSV file")] --> metrics
+    metrics <-->|explain the findings| llm["AI model<br/>Gemini, Ollama or mock"]
+    agent <-->|choose the next agent| llm
+    metrics --> sessions[("sessions/<br/>data and reports")]
+    agent --> runs[("runs/<br/>project copy, state and report")]
+    sessions -.->|shown on the page| web
+    runs -.->|shown on the page| web
+```
+
+### How metricsctl works
+
+```mermaid
+flowchart LR
+    collect["Collect<br/>CPU, memory, disk, network<br/>once a second"] --> store["Store<br/>samples.csv"]
+    csv["Replay<br/>a CSV file"] --> store
+    store --> detect{"Detect"}
+    detect --> leak["Leak<br/>memory keeps climbing"]
+    detect --> spike["Spike<br/>sudden jump"]
+    detect --> burst["Error burst<br/>many network errors"]
+    leak --> explain["Explain<br/>AI describes each finding"]
+    spike --> explain
+    burst --> explain
+    explain --> report["Report<br/>report.html, report.md"]
+```
+
+Fixed rules find the anomalies, and the AI only describes them. If the AI does not answer, the report still lists every finding with its numbers.
+
+### How secagent works
+
+A router picks which agent runs next. The router is an AI model, or a fixed script in the demos. Every choice is checked against safety rules first, and every agent reports back to the router.
+
+```mermaid
+flowchart TB
+    start(["Copy the project and start a new git repository"]) --> router{"Router<br/>picks the next agent"}
+    router --> rules{"Allowed by<br/>the rules?"}
+    rules -->|yes| agents["Run one agent"]
+    agents -->|result saved| router
+    rules -->|no| retry["Ask the router again"]
+    retry -->|valid choice| agents
+    retry -->|fails again| fixed["Run the agents<br/>in a fixed safe order"]
+    router -->|done| finish(["Final report"])
+    fixed --> finish
+```
+
+| Agent | Job |
+| --- | --- |
+| `sbom` | List the libraries and their versions |
+| `vuln` | Look up known vulnerabilities (CVEs) |
+| `license` | Flag licenses that the policy denies |
+| `remediate` | Plan upgrades, using only versions found in the data |
+| `upgrade` | Change the versions on a new git branch |
+| `verify` | Run the project's test command, then check each CVE again |
+| `report` | Write what was fixed and what was not |
+
+This is the usual path of a fix, from plan to result:
+
+```mermaid
+flowchart LR
+    plan["Upgrade plan"] --> mode{"Mode"}
+    mode -->|auto| edit["Edit on a<br/>new branch"]
+    mode -->|prompt| ask{"You approve?"}
+    ask -->|yes| edit
+    ask -->|no| none["Nothing changes"]
+    edit --> check{"Tests pass and no CVE<br/>known to remain?"}
+    check -->|no| undo["Undo the upgrade"]
+    check -->|yes| verdict["Proof for each CVE<br/>fixed or unknown"]
+    none --> report["Report"]
+    undo --> report
+    verdict --> report
+```
+
+- **Proof, not promises:** a CVE counts as fixed only if the data shows it. Otherwise it is marked unknown.
+- **AI claims are checked:** text that contradicts the evidence is blocked from the report.
+- **You stay in control:** secagent works on a copy, and never pushes or merges.
+
+### Limits
+
+Secagent reads dependency files, not source code, and only changes version numbers. It does not install or rebuild the project. Its CVE data is a saved snapshot, so it can be out of date.
+
+### Folders
+
+| Folder | Contents |
+| --- | --- |
+| `modules/metrics` | metricsctl: collecting, detecting and reporting |
+| `modules/secagent` | secagent: router, agents, safety rules and CVE data |
+| `modules/webapp` | The web page |
+| `shared` | AI prompts, and C code for settings and AI calls |
+| `config` | Detection limits, license policy and example AI settings |
+| `samples` | The vulnerable sample project |
+| `tests` | Tests for the C code, and sample data |
+| `docs` | Documentation |
+
+## Run it on Windows
+
+Run every command from the repository root.
 
 You need [Git](https://git-scm.com/), [Python 3.11+](https://www.python.org/) and [MSYS2](https://www.msys2.org/).
 
@@ -47,7 +151,9 @@ $env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
 .\modules\secagent\.venv\Scripts\python.exe -m webapp
 ```
 
-## Linux
+## Run it on Linux
+
+Run every command from the repository root.
 
 You need Python 3.11+ (called `python3` below).
 
