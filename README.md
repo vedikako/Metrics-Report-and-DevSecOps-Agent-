@@ -1,5 +1,13 @@
 # Metrics Report and DevSecOps Agent
 
+## Documentation
+
+- [All project documentation (Google Drive)](https://drive.google.com/drive/folders/1I_c4wr1uB1VpBVfe-75b2YXryEVDP5B4)
+- [How it works](docs/How-It-Works.pdf)
+- [How it was built, and every decision](docs/Design-and-Decisions.pdf)
+- [Video demo of the project](https://drive.google.com/drive/folders/1hLB3lIdii4t-TEieE3lnJPx6xC1_y2-h?usp=drive_link)
+
+
 Two tools and a local web page that runs both:
 
 - **metricsctl** records computer metrics, finds anomalies, and writes a report.
@@ -78,8 +86,3 @@ $env:LLM_API_KEY = "your-key"
 
 On Linux, use `cp` and `export LLM_API_KEY="your-key"`. Never commit `config/llm.json` or an API key.
 
-## Documentation
-
-- [All project documentation (Google Drive)](https://drive.google.com/drive/folders/1I_c4wr1uB1VpBVfe-75b2YXryEVDP5B4)
-- [How it works](docs/How-It-Works.pdf)
-- [How it was built, and every decision](docs/Design-and-Decisions.pdf)
